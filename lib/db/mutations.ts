@@ -6,10 +6,12 @@ import {
   tradeProposals,
   nonBookstoreBookmarks,
   nonBookstoreTags,
+  contactMessages,
   NonBookstoreBookmark,
   NewNonBookstoreBookmark,
   NonBookstoreTag,
   NewNonBookstoreTag,
+  NewContactMessage,
   BookstoreLocation,
   CustomTimelineEvent,
 } from "@/db/schema";
@@ -1103,6 +1105,55 @@ export async function deleteNonBookstoreTag(name: string): Promise<boolean> {
   if (!trimmed) return false;
 
   await db.delete(nonBookstoreTags).where(eq(nonBookstoreTags.name, trimmed));
+  return true;
+}
+
+export interface CreateContactMessageInput {
+  name: string;
+  email: string;
+  topic?: string;
+  message: string;
+}
+
+/**
+ * Saves a contact form message to the archive inbox.
+ */
+export async function createContactMessage(
+  data: CreateContactMessageInput
+): Promise<string> {
+  await ensureDb();
+  const now = new Date().toISOString();
+  const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const entry: NewContactMessage = {
+    id,
+    name: data.name.trim(),
+    email: data.email.trim(),
+    topic: data.topic?.trim() || "General Inquiry",
+    message: data.message.trim(),
+    isRead: false,
+    createdAt: now,
+  };
+
+  await db.insert(contactMessages).values(entry);
+  return id;
+}
+
+export async function markContactMessageRead(
+  id: string,
+  isRead: boolean
+): Promise<boolean> {
+  await ensureDb();
+  await db
+    .update(contactMessages)
+    .set({ isRead })
+    .where(eq(contactMessages.id, id));
+  return true;
+}
+
+export async function deleteContactMessage(id: string): Promise<boolean> {
+  await ensureDb();
+  await db.delete(contactMessages).where(eq(contactMessages.id, id));
   return true;
 }
 

@@ -7,6 +7,7 @@ import {
   getAllTradeProposals,
   getAllNonBookstoreBookmarks,
   getAllNonBookstoreTags,
+  getAllContactMessages,
 } from "@/lib/db/queries";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -36,12 +37,13 @@ export default async function AdminDashboardPage() {
     redirect("/admin/login");
   }
 
-  const [bookmarks, bookstores, tradeProposals, otherBookmarks, otherBookmarkTags] = await Promise.all([
+  const [bookmarks, bookstores, tradeProposals, otherBookmarks, otherBookmarkTags, contactMessages] = await Promise.all([
     getBookmarksWithBookstores(),
     getAllBookstores(),
     getAllTradeProposals(),
     getAllNonBookstoreBookmarks(),
     getAllNonBookstoreTags(),
+    getAllContactMessages(),
   ]);
 
   const totalBookstores = bookstores.length;
@@ -212,6 +214,7 @@ export default async function AdminDashboardPage() {
           initialTradeProposals={tradeProposals}
           initialOtherBookmarks={otherBookmarks}
           initialOtherBookmarkTags={otherBookmarkTags}
+          initialContactMessages={contactMessages}
         />
       </main>
     </div>

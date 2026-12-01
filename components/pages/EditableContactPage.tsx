@@ -18,6 +18,9 @@ import {
   Sparkles,
   BookOpen,
   Edit3,
+  CheckCircle2,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 
 const DEFAULT_CONTENT = {
@@ -57,6 +60,51 @@ export function EditableContactPage({
     ...DEFAULT_CONTENT,
     ...initialContent,
   });
+
+  // Direct Contact Form State
+  const [senderName, setSenderName] = useState("");
+  const [senderEmail, setSenderEmail] = useState("");
+  const [senderTopic, setSenderTopic] = useState("General Inquiry");
+  const [senderMessage, setSenderMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [isSendingMsg, setIsSendingMsg] = useState(false);
+  const [msgError, setMsgError] = useState("");
+  const [msgSent, setMsgSent] = useState(false);
+
+  const handleSendDirectMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsgError("");
+    setIsSendingMsg(true);
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: senderName,
+          email: senderEmail,
+          topic: senderTopic,
+          message: senderMessage,
+          website: honeypot,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Could not send message. Please try again.");
+      }
+
+      setMsgSent(true);
+      setSenderName("");
+      setSenderEmail("");
+      setSenderTopic("General Inquiry");
+      setSenderMessage("");
+    } catch (err: any) {
+      setMsgError(err.message || "Could not send message. Please try again.");
+    } finally {
+      setIsSendingMsg(false);
+    }
+  };
 
   // Restore draft from localStorage if available
   useEffect(() => {
@@ -320,7 +368,161 @@ export function EditableContactPage({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+          {/* Direct Message Form (Stored in Inbox + Instant Discord Alert) */}
+          {!isEditing && (
+            <div className="max-w-xl mx-auto">
+              {msgSent ? (
+                <div
+                  data-testid="contact-success-banner"
+                  className="p-6 rounded-2xl bg-emerald-950/60 border border-emerald-700/60 text-center space-y-3"
+                >
+                  <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                  <h4 className="font-serif text-lg font-bold text-emerald-100">
+                    Message Delivered to the Curator!
+                  </h4>
+                  <p className="font-serif text-xs text-emerald-200/90 leading-relaxed">
+                    Thank you for reaching out. Your message has been sent straight to the curator, who will follow up with you by email.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setMsgSent(false)}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-serif border border-stone-700 cursor-pointer"
+                  >
+                    Send Another Message
+                  </button>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSendDirectMessage}
+                  className="p-5 sm:p-6 rounded-2xl bg-stone-800/70 border border-stone-700/80 space-y-4 text-left"
+                >
+                  {msgError && (
+                    <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-700/70 text-rose-200 text-xs font-serif flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                      <span>{msgError}</span>
+                    </div>
+                  )}
+
+                  {/* Invisible honeypot field */}
+                  <input
+                    type="text"
+                    name="website"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label
+                        htmlFor="contact-name"
+                        className="block text-[11px] font-mono uppercase text-stone-300 mb-1"
+                      >
+                        Your Name *
+                      </label>
+                      <input
+                        id="contact-name"
+                        type="text"
+                        required
+                        disabled={isSendingMsg}
+                        value={senderName}
+                        onChange={(e) => setSenderName(e.target.value)}
+                        placeholder="Jane Doe"
+                        className="w-full px-3 py-2 text-xs font-serif bg-stone-900 border border-stone-700 rounded-xl text-white placeholder:text-stone-500 focus:outline-hidden focus:border-amber-300"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="contact-email"
+                        className="block text-[11px] font-mono uppercase text-stone-300 mb-1"
+                      >
+                        Your Email *
+                      </label>
+                      <input
+                        id="contact-email"
+                        type="email"
+                        required
+                        disabled={isSendingMsg}
+                        value={senderEmail}
+                        onChange={(e) => setSenderEmail(e.target.value)}
+                        placeholder="reader@example.com"
+                        className="w-full px-3 py-2 text-xs font-serif bg-stone-900 border border-stone-700 rounded-xl text-white placeholder:text-stone-500 focus:outline-hidden focus:border-amber-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-topic"
+                      className="block text-[11px] font-mono uppercase text-stone-300 mb-1"
+                    >
+                      Topic
+                    </label>
+                    <select
+                      id="contact-topic"
+                      disabled={isSendingMsg}
+                      value={senderTopic}
+                      onChange={(e) => setSenderTopic(e.target.value)}
+                      className="w-full px-3 py-2 text-xs font-serif bg-stone-900 border border-stone-700 rounded-xl text-white focus:outline-hidden focus:border-amber-300 cursor-pointer"
+                    >
+                      <option value="General Inquiry">General Inquiry</option>
+                      <option value="Bookmark Donation">Bookmark Donation</option>
+                      <option value="Bookstore Story / Correction">
+                        Bookstore Story / Historical Correction
+                      </option>
+                      <option value="Trading Question">Trading Bazaar Question</option>
+                      <option value="Bookstore Opening / Closure Tip">
+                        Bookstore Opening / Closure Tip
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-message"
+                      className="block text-[11px] font-mono uppercase text-stone-300 mb-1"
+                    >
+                      Message *
+                    </label>
+                    <textarea
+                      id="contact-message"
+                      rows={4}
+                      required
+                      disabled={isSendingMsg}
+                      value={senderMessage}
+                      onChange={(e) => setSenderMessage(e.target.value)}
+                      placeholder="Write your note, bookstore memory, or donation inquiry here..."
+                      className="w-full px-3 py-2 text-xs font-serif bg-stone-900 border border-stone-700 rounded-xl text-white placeholder:text-stone-500 focus:outline-hidden focus:border-amber-300 leading-relaxed"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSendingMsg}
+                    className="w-full py-2.5 px-5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-serif text-xs font-bold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isSendingMsg ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-amber-200" />
+                        <span>Sending Message...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Send Message to Curator</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-2 border-t border-stone-800">
             <a
               href="https://www.instagram.com/bookstorebookmarks"
               target="_blank"

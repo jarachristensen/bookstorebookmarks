@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { getAllTradeProposals } from "@/lib/db/queries";
+import { getAllTradeProposals, getTradeProposalById } from "@/lib/db/queries";
 import { createTradeProposal } from "@/lib/db/mutations";
+import { sendTradeProposalDiscordAlert, DiscordTradeItem } from "@/lib/utils/discord";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,32 @@ export async function POST(req: NextRequest) {
       requestedBookmarksSnapshot,
     });
 
+    // Fire-and-forget Discord webhook notification (awaited inside try/catch for serverless reliability, never fails the request)
+    try {
+      const saved = await getTradeProposalById(id);
+      let items: DiscordTradeItem[] = [];
+      if (saved?.requestedBookmarksSnapshot) {
+        try {
+          const parsed = JSON.parse(saved.requestedBookmarksSnapshot);
+          if (Array.isArray(parsed)) items = parsed;
+        } catch {}
+      } else if (Array.isArray(requestedBookmarksSnapshot)) {
+        items = requestedBookmarksSnapshot;
+      }
+
+      const origin = req.headers?.get("origin") || req.nextUrl?.origin || undefined;
+      await sendTradeProposalDiscordAlert({
+        proposalId: id,
+        collectorName: collectorName.trim(),
+        collectorEmail: collectorEmail.trim(),
+        offeredItems: offeredItems.trim(),
+        offeredImages: Array.isArray(offeredImages) ? offeredImages : [],
+        requestedItems: items,
+        appUrl: origin && origin !== "null" ? origin : undefined,
+      });
+    } catch (discordErr) {
+      console.error("Non-blocking Discord trade alert error:", discordErr);
+    }
 
     return NextResponse.json({ success: true, id }, { status: 201 });
   } catch (err: any) {

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BookmarkWithDetails, BookstoreWithDetails } from "@/lib/db/queries";
-import { TradeProposal, NonBookstoreBookmark } from "@/db/schema";
+import { TradeProposal, NonBookstoreBookmark, ContactMessage } from "@/db/schema";
 import { Badge } from "@/components/ui/Badge";
 import {
   Search,
@@ -36,6 +36,8 @@ import {
   Camera,
   ZoomIn,
   RefreshCw,
+  Printer,
+  MessageSquare,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +56,7 @@ export interface AdminTableClientProps {
   initialTradeProposals?: TradeProposal[];
   initialOtherBookmarks?: NonBookstoreBookmark[];
   initialOtherBookmarkTags?: string[];
+  initialContactMessages?: ContactMessage[];
 }
 
 export function AdminTableClient({
@@ -62,9 +65,10 @@ export function AdminTableClient({
   initialTradeProposals = [],
   initialOtherBookmarks = [],
   initialOtherBookmarkTags = [],
+  initialContactMessages = [],
 }: AdminTableClientProps) {
   const [activeTab, setActiveTab] = useState<
-    "bookmarks" | "bookstores" | "other" | "trades"
+    "bookmarks" | "bookstores" | "other" | "trades" | "messages"
   >("bookmarks");
   const [bookmarks, setBookmarks] = useState(() =>
     [...initialBookmarks].sort((a, b) => {
@@ -95,6 +99,39 @@ export function AdminTableClient({
   const [tradeProposals, setTradeProposals] = useState<TradeProposal[]>(
     initialTradeProposals
   );
+  const [contactMessages, setContactMessages] = useState<ContactMessage[]>(
+    initialContactMessages
+  );
+  const unreadMessagesCount = contactMessages.filter((m) => !m.isRead).length;
+
+  const handleToggleMessageRead = async (msg: ContactMessage) => {
+    try {
+      const res = await fetch(`/api/contact/${msg.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isRead: !msg.isRead }),
+      });
+      if (res.ok) {
+        setContactMessages((prev) =>
+          prev.map((m) => (m.id === msg.id ? { ...m, isRead: !msg.isRead } : m))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to update message status:", err);
+    }
+  };
+
+  const handleDeleteMessage = async (id: string) => {
+    if (!confirm("Delete this contact message permanently?")) return;
+    try {
+      const res = await fetch(`/api/contact/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setContactMessages((prev) => prev.filter((m) => m.id !== id));
+      }
+    } catch (err) {
+      console.error("Failed to delete contact message:", err);
+    }
+  };
   const [search, setSearch] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [updatingTradeId, setUpdatingTradeId] = useState<string | null>(null);
@@ -878,6 +915,24 @@ export function AdminTableClient({
             {pendingTradesCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-amber-500 text-white animate-pulse">
                 {pendingTradesCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("messages")}
+            className={`px-3.5 py-1.5 rounded-md flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeTab === "messages"
+                ? "bg-white text-stone-900 font-bold shadow-xs border border-[#E8E2D5]"
+                : "text-stone-500 hover:text-stone-900"
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[#F43F7A]" />
+            <span>Messages ({contactMessages.length})</span>
+            {unreadMessagesCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-[#F43F7A] text-white">
+                {unreadMessagesCount}
               </span>
             )}
           </button>
@@ -1830,7 +1885,17 @@ export function AdminTableClient({
                       </div>
 
                       {/* Actions */}
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Link
+                          href={`/admin/trades/${proposal.id}/packing-slip`}
+                          target="_blank"
+                          className="px-3 py-1.5 rounded-lg border border-[#E8E2D5] bg-white text-stone-700 hover:text-stone-950 hover:border-stone-400 text-xs font-serif inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                          title="Open print-ready packing slip with checkboxes"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#F43F7A]" />
+                          <span>Packing Slip</span>
+                        </Link>
+
                         <a
                           href={`mailto:${proposal.collectorEmail}?subject=${encodeURIComponent(
                             `Regarding your Bookmark Trade Proposal (${proposal.collectorName})`
@@ -2046,6 +2111,117 @@ export function AdminTableClient({
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: CONTACT MESSAGES INBOX */}
+      {activeTab === "messages" && (
+        <div className="p-4 sm:p-6 space-y-4">
+          {contactMessages.length === 0 ? (
+            <div className="py-16 text-center space-y-2 text-stone-400">
+              <MessageSquare className="w-10 h-10 mx-auto opacity-30" />
+              <p className="font-serif text-sm text-stone-600 font-semibold">
+                No contact messages yet
+              </p>
+              <p className="font-serif text-xs text-stone-500">
+                Messages submitted through the website Contact page appear here and ping your Discord webhook.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {contactMessages
+                .filter((m) => {
+                  if (!search.trim()) return true;
+                  const q = search.toLowerCase();
+                  return (
+                    m.name.toLowerCase().includes(q) ||
+                    m.email.toLowerCase().includes(q) ||
+                    m.topic.toLowerCase().includes(q) ||
+                    m.message.toLowerCase().includes(q)
+                  );
+                })
+                .map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`p-5 rounded-2xl border transition-all space-y-3 ${
+                      msg.isRead
+                        ? "bg-stone-50/70 border-stone-200"
+                        : "bg-white border-rose-200 shadow-xs"
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E8E2D5] pb-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-serif font-bold text-sm text-stone-900">
+                            {msg.name}
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+                            {msg.topic}
+                          </span>
+                          {!msg.isRead && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              Unread
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono text-stone-500">
+                          <a
+                            href={`mailto:${msg.email}?subject=${encodeURIComponent(
+                              `Re: ${msg.topic} — The Bookstore Bookmark Archive`
+                            )}`}
+                            className="inline-flex items-center gap-1 text-[#2563EB] hover:underline text-[11px]"
+                          >
+                            <Mail className="w-3 h-3" />
+                            <span>{msg.email}</span>
+                          </a>
+                          <span>•</span>
+                          <span className="text-[11px]" suppressHydrationWarning>
+                            {new Date(msg.createdAt).toLocaleString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={`mailto:${msg.email}?subject=${encodeURIComponent(
+                            `Re: ${msg.topic} — The Bookstore Bookmark Archive`
+                          )}`}
+                          className="px-3 py-1.5 rounded-lg border border-[#E8E2D5] bg-white text-stone-700 hover:text-[#2563EB] hover:border-[#2563EB] text-xs font-serif inline-flex items-center gap-1.5 shadow-2xs"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>Reply</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleMessageRead(msg)}
+                          className="px-2.5 py-1.5 rounded-lg border border-[#E8E2D5] bg-white text-stone-600 hover:text-stone-900 text-xs font-serif cursor-pointer"
+                        >
+                          {msg.isRead ? "Mark Unread" : "Mark Read"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMessage(msg.id)}
+                          className="p-2 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="Delete message"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <p className="font-serif text-xs sm:text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
+                      {msg.message}
+                    </p>
+                  </div>
+                ))}
             </div>
           )}
         </div>

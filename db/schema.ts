@@ -162,6 +162,16 @@ export const nonBookstoreTags = sqliteTable("non_bookstore_tags", {
   createdAt: text("created_at").notNull(),
 });
 
+export const contactMessages = sqliteTable("contact_messages", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  topic: text("topic").notNull().default("General Inquiry"),
+  message: text("message").notNull(),
+  isRead: integer("is_read", { mode: "boolean" }).notNull().default(false),
+  createdAt: text("created_at").notNull(),
+});
+
 export type Bookstore = typeof bookstores.$inferSelect;
 export type NewBookstore = typeof bookstores.$inferInsert;
 
@@ -182,5 +192,8 @@ export type NewPageContent = typeof pageContent.$inferInsert;
 
 export type TradeProposal = typeof tradeProposals.$inferSelect;
 export type NewTradeProposal = typeof tradeProposals.$inferInsert;
+
+export type ContactMessage = typeof contactMessages.$inferSelect;
+export type NewContactMessage = typeof contactMessages.$inferInsert;
 
 

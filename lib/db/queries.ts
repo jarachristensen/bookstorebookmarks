@@ -6,12 +6,14 @@ import {
   tradeProposals,
   nonBookstoreBookmarks,
   nonBookstoreTags,
+  contactMessages,
   Bookmark,
   Bookstore,
   ArchivalMedia,
   TradeProposal,
   NonBookstoreBookmark,
   NonBookstoreTag,
+  ContactMessage,
 } from "@/db/schema";
 import { eq, asc, desc, gt, and, ne, inArray } from "drizzle-orm";
 import { autoSyncStorefronts } from "@/lib/utils/storefront-sync";
@@ -509,4 +511,15 @@ export async function getAllNonBookstoreTags(): Promise<string[]> {
  */
 export async function getNonBookstoreCategories(): Promise<string[]> {
   return getAllNonBookstoreTags();
+}
+
+/**
+ * Fetch all website contact messages ordered newest first.
+ */
+export async function getAllContactMessages(): Promise<ContactMessage[]> {
+  await ensureDb();
+  return db
+    .select()
+    .from(contactMessages)
+    .orderBy(desc(contactMessages.createdAt));
 }
