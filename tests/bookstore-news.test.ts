@@ -4,8 +4,12 @@ import { GET, POST } from "@/app/api/news/route";
 import { PATCH, DELETE } from "@/app/api/news/[id]/route";
 import * as authModule from "@/lib/auth";
 import { db, initDb } from "@/db";
-import { bookstoreNews } from "@/db/schema";
+import { bookstoreNews, bookstores } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import {
+  saveBookstoreDossier,
+  updateBookstoreNewsEntry,
+} from "@/lib/db/mutations";
 
 describe("Bookstore News API (/api/news)", () => {
   beforeEach(async () => {
@@ -113,6 +117,126 @@ describe("Bookstore News API (/api/news)", () => {
       expect(remaining).toHaveLength(0);
     } finally {
       await db.delete(bookstoreNews).where(eq(bookstoreNews.id, id));
+    }
+  });
+
+  it("auto-adds Birth & Obituary news entries when a bookstore opens or closes in the current year without duplicating on re-save", async () => {
+    const currentYear = new Date().getFullYear();
+    const birthStoreId = `test-auto-birth-${Date.now()}`;
+    const obitStoreId = `test-auto-obit-${Date.now()}`;
+    const historicStoreId = `test-auto-historic-${Date.now()}`;
+
+    try {
+      // 1. Bookstore opened in current year -> auto Birth
+      await saveBookstoreDossier({
+        bookstore: {
+          id: birthStoreId,
+          name: "Fresh Pages Bookshop",
+          city: "Eugene",
+          stateProvince: "Oregon",
+          country: "United States",
+          yearOpened: currentYear,
+          isStillOperating: true,
+          historicalBlurb: "Newly opened indie bookshop featuring letterpress bookmarks.",
+        },
+        archivalMedia: [
+          {
+            mediaType: "photo",
+            imageUrl: "/images/fresh-pages-storefront.png",
+            caption: "Storefront",
+            isStorefront: true,
+            mediaTag: "storefront",
+          },
+        ],
+      });
+
+      const birthEntries = await db
+        .select()
+        .from(bookstoreNews)
+        .where(eq(bookstoreNews.bookstoreId, birthStoreId));
+      expect(birthEntries).toHaveLength(1);
+      expect(birthEntries[0].entryType).toBe("birth");
+      expect(birthEntries[0].year).toBe(currentYear);
+      expect(birthEntries[0].imageUrl).toBe("/images/fresh-pages-storefront.png");
+
+      // Customize the news entry, then re-save the bookstore — should NOT duplicate or overwrite
+      await updateBookstoreNewsEntry(birthEntries[0].id, {
+        headline: "Custom Curator Headline",
+        summary: "Custom curated summary text.",
+      });
+
+      await saveBookstoreDossier({
+        bookstore: {
+          id: birthStoreId,
+          name: "Fresh Pages Bookshop",
+          city: "Eugene",
+          stateProvince: "Oregon",
+          country: "United States",
+          yearOpened: currentYear,
+          isStillOperating: true,
+          historicalBlurb: "Updated bookstore blurb on dossier.",
+        },
+      });
+
+      const birthEntriesAfterResave = await db
+        .select()
+        .from(bookstoreNews)
+        .where(eq(bookstoreNews.bookstoreId, birthStoreId));
+      expect(birthEntriesAfterResave).toHaveLength(1);
+      expect(birthEntriesAfterResave[0].headline).toBe("Custom Curator Headline");
+      expect(birthEntriesAfterResave[0].summary).toBe("Custom curated summary text.");
+
+      // 2. Bookstore closed in current year -> auto Obituary with yearsOperating
+      await saveBookstoreDossier({
+        bookstore: {
+          id: obitStoreId,
+          name: "Sunset Books",
+          city: "Santa Cruz",
+          stateProvince: "California",
+          country: "United States",
+          yearOpened: currentYear - 30,
+          yearClosed: currentYear,
+          isStillOperating: false,
+          historicalBlurb: "Thirty wonderful years of independent bookselling.",
+        },
+      });
+
+      const obitEntries = await db
+        .select()
+        .from(bookstoreNews)
+        .where(eq(bookstoreNews.bookstoreId, obitStoreId));
+      expect(obitEntries).toHaveLength(1);
+      expect(obitEntries[0].entryType).toBe("obituary");
+      expect(obitEntries[0].year).toBe(currentYear);
+      expect(obitEntries[0].yearsOperating).toBe(`${currentYear - 30}–${currentYear} · 30 years`);
+
+      // 3. Historic bookstore (opened & closed in past years) -> should NOT create news entry
+      await saveBookstoreDossier({
+        bookstore: {
+          id: historicStoreId,
+          name: "Ye Olde Historic Books",
+          city: "Boston",
+          stateProvince: "Massachusetts",
+          country: "United States",
+          yearOpened: 1960,
+          yearClosed: 1998,
+          isStillOperating: false,
+          historicalBlurb: "Long closed historic bookshop.",
+        },
+      });
+
+      const historicEntries = await db
+        .select()
+        .from(bookstoreNews)
+        .where(eq(bookstoreNews.bookstoreId, historicStoreId));
+      expect(historicEntries).toHaveLength(0);
+    } finally {
+      await db.delete(bookstoreNews).where(eq(bookstoreNews.bookstoreId, birthStoreId));
+      await db.delete(bookstoreNews).where(eq(bookstoreNews.bookstoreId, obitStoreId));
+      await db.delete(bookstoreNews).where(eq(bookstoreNews.bookstoreId, historicStoreId));
+      await db.delete(bookstores).where(eq(bookstores.id, birthStoreId));
+      await db.delete(bookstores).where(eq(bookstores.id, obitStoreId));
+      await db.delete(bookstores).where(eq(bookstores.id, historicStoreId));
     }
   });
 });

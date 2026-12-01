@@ -17,7 +17,7 @@ import {
   BookstoreLocation,
   CustomTimelineEvent,
 } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { ensureDb } from "./queries";
 import { serializeTradePhotos } from "@/lib/utils/trade-photos";
 
@@ -498,6 +498,19 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     }
   }
 
+  // 4. Auto-register current-year opening (Birth) or closure (Obituary) in Bookstore News
+  await syncBookstoreToCurrentYearNews({
+    id: bookstoreId,
+    name: bookstoreValues.name,
+    city: bookstoreValues.city,
+    stateProvince: bookstoreValues.stateProvince,
+    country: bookstoreValues.country,
+    yearOpened: bookstoreValues.yearOpened,
+    yearClosed: bookstoreValues.yearClosed,
+    isStillOperating: bookstoreValues.isStillOperating,
+    historicalBlurb: bookstoreValues.historicalBlurb,
+  });
+
   return bookmarkId;
 }
 
@@ -599,6 +612,19 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
       });
     }
   }
+
+  // Auto-register current-year opening (Birth) or closure (Obituary) in Bookstore News
+  await syncBookstoreToCurrentYearNews({
+    id: bookstoreId,
+    name: bookstoreValues.name,
+    city: bookstoreValues.city,
+    stateProvince: bookstoreValues.stateProvince,
+    country: bookstoreValues.country,
+    yearOpened: bookstoreValues.yearOpened,
+    yearClosed: bookstoreValues.yearClosed,
+    isStillOperating: bookstoreValues.isStillOperating,
+    historicalBlurb: bookstoreValues.historicalBlurb,
+  });
 
   return bookstoreId;
 }
@@ -1272,5 +1298,131 @@ export async function deleteBookstoreNewsEntry(id: string): Promise<boolean> {
   await ensureDb();
   await db.delete(bookstoreNews).where(eq(bookstoreNews.id, id));
   return true;
+}
+
+/**
+ * Automatically creates a Bookstore News entry (Birth or Obituary) when a bookstore
+ * is saved with an opening year or closing year matching the current year.
+ * Never duplicates or overwrites an existing news entry for the same bookstore/type/year.
+ */
+export async function syncBookstoreToCurrentYearNews(
+  store: {
+    id: string;
+    name: string;
+    city: string;
+    stateProvince?: string | null;
+    country?: string | null;
+    yearOpened: number;
+    yearClosed?: number | null;
+    isStillOperating?: boolean;
+    historicalBlurb?: string | null;
+  },
+  currentYear: number = new Date().getFullYear()
+): Promise<{ createdBirth: boolean; createdObituary: boolean }> {
+  await ensureDb();
+
+  const shouldCreateBirth = Number(store.yearOpened) === currentYear;
+  const shouldCreateObituary =
+    !store.isStillOperating &&
+    store.yearClosed !== null &&
+    store.yearClosed !== undefined &&
+    Number(store.yearClosed) === currentYear;
+
+  if (!shouldCreateBirth && !shouldCreateObituary) {
+    return { createdBirth: false, createdObituary: false };
+  }
+
+  // Look up optional storefront photo to attach to auto-created notice
+  let storefrontImageUrl: string | null = null;
+  try {
+    const media = await db
+      .select()
+      .from(archivalMedia)
+      .where(eq(archivalMedia.bookstoreId, store.id));
+    const storefront = media.find(
+      (m) => m.isStorefront || m.mediaTag === "storefront"
+    );
+    storefrontImageUrl = storefront?.imageUrl || null;
+  } catch {}
+
+  const cleanBlurb = (store.historicalBlurb || "").trim();
+  const locationLabel = [store.city, store.stateProvince]
+    .filter(Boolean)
+    .join(", ");
+
+  let createdBirth = false;
+  let createdObituary = false;
+
+  if (shouldCreateBirth) {
+    const existing = await db
+      .select({ id: bookstoreNews.id })
+      .from(bookstoreNews)
+      .where(
+        and(
+          eq(bookstoreNews.bookstoreId, store.id),
+          eq(bookstoreNews.entryType, "birth"),
+          eq(bookstoreNews.year, currentYear)
+        )
+      );
+
+    if (existing.length === 0) {
+      await createBookstoreNewsEntry({
+        entryType: "birth",
+        bookstoreName: store.name,
+        city: store.city,
+        stateProvince: store.stateProvince || null,
+        country: store.country || "United States",
+        year: currentYear,
+        summary:
+          cleanBlurb ||
+          `${store.name} opened in ${locationLabel || store.city} in ${currentYear}.`,
+        imageUrl: storefrontImageUrl,
+        bookstoreId: store.id,
+      });
+      createdBirth = true;
+    }
+  }
+
+  if (shouldCreateObituary) {
+    const existing = await db
+      .select({ id: bookstoreNews.id })
+      .from(bookstoreNews)
+      .where(
+        and(
+          eq(bookstoreNews.bookstoreId, store.id),
+          eq(bookstoreNews.entryType, "obituary"),
+          eq(bookstoreNews.year, currentYear)
+        )
+      );
+
+    if (existing.length === 0) {
+      const opened = Number(store.yearOpened);
+      let yearsOperating: string | null = null;
+      if (opened > 1900 && opened < currentYear) {
+        const span = currentYear - opened;
+        yearsOperating = `${opened}–${currentYear} · ${span} ${span === 1 ? "year" : "years"}`;
+      } else if (opened === currentYear) {
+        yearsOperating = `${currentYear}`;
+      }
+
+      await createBookstoreNewsEntry({
+        entryType: "obituary",
+        bookstoreName: store.name,
+        city: store.city,
+        stateProvince: store.stateProvince || null,
+        country: store.country || "United States",
+        year: currentYear,
+        yearsOperating,
+        summary:
+          cleanBlurb ||
+          `${store.name} in ${locationLabel || store.city} closed its doors in ${currentYear}.`,
+        imageUrl: storefrontImageUrl,
+        bookstoreId: store.id,
+      });
+      createdObituary = true;
+    }
+  }
+
+  return { createdBirth, createdObituary };
 }
 
