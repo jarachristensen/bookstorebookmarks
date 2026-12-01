@@ -7,6 +7,7 @@ import {
   nonBookstoreBookmarks,
   nonBookstoreTags,
   contactMessages,
+  bookstoreNews,
   Bookmark,
   Bookstore,
   ArchivalMedia,
@@ -14,6 +15,7 @@ import {
   NonBookstoreBookmark,
   NonBookstoreTag,
   ContactMessage,
+  BookstoreNewsEntry,
 } from "@/db/schema";
 import { eq, asc, desc, gt, and, ne, inArray } from "drizzle-orm";
 import { autoSyncStorefronts } from "@/lib/utils/storefront-sync";
@@ -522,4 +524,29 @@ export async function getAllContactMessages(): Promise<ContactMessage[]> {
     .select()
     .from(contactMessages)
     .orderBy(desc(contactMessages.createdAt));
+}
+
+/**
+ * Fetch all Bookstore News entries (Births / Openings and Obituaries / Closings),
+ * ordered newest year first, then most recently created.
+ */
+export async function getAllBookstoreNews(): Promise<BookstoreNewsEntry[]> {
+  await ensureDb();
+  return db
+    .select()
+    .from(bookstoreNews)
+    .orderBy(desc(bookstoreNews.year), desc(bookstoreNews.createdAt));
+}
+
+/**
+ * Fetch a single Bookstore News entry by ID.
+ */
+export async function getBookstoreNewsById(
+  id: string
+): Promise<BookstoreNewsEntry | null> {
+  await ensureDb();
+  const entry = await db.query.bookstoreNews.findFirst({
+    where: eq(bookstoreNews.id, id),
+  });
+  return entry || null;
 }

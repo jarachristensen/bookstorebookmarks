@@ -268,4 +268,26 @@ export async function initDb() {
       created_at TEXT NOT NULL
     );
   `);
+
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS bookstore_news (
+      id TEXT PRIMARY KEY,
+      entry_type TEXT NOT NULL,
+      bookstore_name TEXT NOT NULL,
+      city TEXT NOT NULL,
+      state_province TEXT,
+      country TEXT NOT NULL DEFAULT 'United States',
+      year INTEGER NOT NULL,
+      event_date TEXT,
+      years_operating TEXT,
+      headline TEXT,
+      summary TEXT NOT NULL,
+      source_name TEXT,
+      source_url TEXT,
+      image_url TEXT,
+      bookstore_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
 }

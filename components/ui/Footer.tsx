@@ -13,6 +13,10 @@ export function Footer() {
             Bookstores
           </Link>
           <span>·</span>
+          <Link href="/news" className="hover:text-[#F43F7A] hover:underline">
+            Bookstore News
+          </Link>
+          <span>·</span>
           <Link href="/partners" className="hover:text-[#F43F7A] hover:underline">
             Partners &amp; Donors
           </Link>

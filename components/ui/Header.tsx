@@ -15,6 +15,7 @@ import {
   HeartHandshake,
   ArrowLeftRight,
   Ticket,
+  Newspaper,
 } from "lucide-react";
 
 function CuratorCabinetButton({ pathname }: { pathname: string | null }) {
@@ -60,6 +61,7 @@ export function Header() {
   const navLinks = [
     { href: "/", label: "Archive", icon: Bookmark },
     { href: "/bookstores", label: "Bookstores", icon: Building2 },
+    { href: "/news", label: "Bookstore News", icon: Newspaper },
     { href: "/tickets", label: "Bookseller Tickets", icon: Ticket },
     { href: "/partners", label: "Partners & Donors", icon: HeartHandshake },
     { href: "/about", label: "About Archive", icon: Info },

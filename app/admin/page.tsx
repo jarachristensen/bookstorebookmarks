@@ -83,6 +83,12 @@ export default async function AdminDashboardPage() {
             </div>
 
             <div className="flex items-center gap-3">
+              <Link href="/news" target="_blank">
+                <Button variant="outline" size="sm" className="text-xs font-serif bg-white border-emerald-200 text-emerald-800 hover:bg-emerald-50">
+                  Bookstore News ↗
+                </Button>
+              </Link>
+
               <Link href="/releases" target="_blank">
                 <Button variant="outline" size="sm" className="text-xs font-serif bg-white border-blue-200 text-blue-700 hover:bg-blue-50">
                   Release Notes ↗

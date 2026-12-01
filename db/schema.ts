@@ -172,6 +172,26 @@ export const contactMessages = sqliteTable("contact_messages", {
   createdAt: text("created_at").notNull(),
 });
 
+export const bookstoreNews = sqliteTable("bookstore_news", {
+  id: text("id").primaryKey(),
+  entryType: text("entry_type").notNull(), // 'birth' | 'obituary'
+  bookstoreName: text("bookstore_name").notNull(),
+  city: text("city").notNull(),
+  stateProvince: text("state_province"),
+  country: text("country").notNull().default("United States"),
+  year: integer("year").notNull(),
+  eventDate: text("event_date"), // e.g. "March 2026" or "Nov 15, 2026"
+  yearsOperating: text("years_operating"), // e.g. "1978–2026 (48 years)"
+  headline: text("headline"),
+  summary: text("summary").notNull(),
+  sourceName: text("source_name"),
+  sourceUrl: text("source_url"),
+  imageUrl: text("image_url"),
+  bookstoreId: text("bookstore_id"), // optional link to an existing bookstore in the archive
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
 export type Bookstore = typeof bookstores.$inferSelect;
 export type NewBookstore = typeof bookstores.$inferInsert;
 
@@ -195,5 +215,8 @@ export type NewTradeProposal = typeof tradeProposals.$inferInsert;
 
 export type ContactMessage = typeof contactMessages.$inferSelect;
 export type NewContactMessage = typeof contactMessages.$inferInsert;
+
+export type BookstoreNewsEntry = typeof bookstoreNews.$inferSelect;
+export type NewBookstoreNewsEntry = typeof bookstoreNews.$inferInsert;
 
 

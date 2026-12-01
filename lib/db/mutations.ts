@@ -7,11 +7,13 @@ import {
   nonBookstoreBookmarks,
   nonBookstoreTags,
   contactMessages,
+  bookstoreNews,
   NonBookstoreBookmark,
   NewNonBookstoreBookmark,
   NonBookstoreTag,
   NewNonBookstoreTag,
   NewContactMessage,
+  NewBookstoreNewsEntry,
   BookstoreLocation,
   CustomTimelineEvent,
 } from "@/db/schema";
@@ -1154,6 +1156,121 @@ export async function markContactMessageRead(
 export async function deleteContactMessage(id: string): Promise<boolean> {
   await ensureDb();
   await db.delete(contactMessages).where(eq(contactMessages.id, id));
+  return true;
+}
+
+export interface BookstoreNewsInput {
+  entryType: "birth" | "obituary";
+  bookstoreName: string;
+  city: string;
+  stateProvince?: string | null;
+  country?: string | null;
+  year: number;
+  eventDate?: string | null;
+  yearsOperating?: string | null;
+  headline?: string | null;
+  summary: string;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  imageUrl?: string | null;
+  bookstoreId?: string | null;
+}
+
+export async function createBookstoreNewsEntry(
+  data: BookstoreNewsInput
+): Promise<string> {
+  await ensureDb();
+  const now = new Date().toISOString();
+  const id = `news-${data.entryType}-${generateSlug(data.bookstoreName).slice(0, 32)}-${Date.now().toString().slice(-5)}`;
+
+  const entry: NewBookstoreNewsEntry = {
+    id,
+    entryType: data.entryType === "obituary" ? "obituary" : "birth",
+    bookstoreName: data.bookstoreName.trim(),
+    city: data.city.trim(),
+    stateProvince: data.stateProvince?.trim() || null,
+    country: data.country?.trim() || "United States",
+    year: Number(data.year) || new Date().getFullYear(),
+    eventDate: data.eventDate?.trim() || null,
+    yearsOperating: data.yearsOperating?.trim() || null,
+    headline: data.headline?.trim() || null,
+    summary: data.summary.trim(),
+    sourceName: data.sourceName?.trim() || null,
+    sourceUrl: data.sourceUrl?.trim() || null,
+    imageUrl: data.imageUrl?.trim() || null,
+    bookstoreId: data.bookstoreId?.trim() || null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await db.insert(bookstoreNews).values(entry);
+  return id;
+}
+
+export async function updateBookstoreNewsEntry(
+  id: string,
+  data: Partial<BookstoreNewsInput>
+): Promise<boolean> {
+  await ensureDb();
+  const existing = await db.query.bookstoreNews.findFirst({
+    where: eq(bookstoreNews.id, id),
+  });
+  if (!existing) return false;
+
+  const updateData: Record<string, any> = {
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (data.entryType === "birth" || data.entryType === "obituary") {
+    updateData.entryType = data.entryType;
+  }
+  if (typeof data.bookstoreName === "string" && data.bookstoreName.trim()) {
+    updateData.bookstoreName = data.bookstoreName.trim();
+  }
+  if (typeof data.city === "string" && data.city.trim()) {
+    updateData.city = data.city.trim();
+  }
+  if (data.stateProvince !== undefined) {
+    updateData.stateProvince = data.stateProvince?.trim() || null;
+  }
+  if (data.country !== undefined) {
+    updateData.country = data.country?.trim() || "United States";
+  }
+  if (data.year !== undefined && Number.isFinite(Number(data.year))) {
+    updateData.year = Number(data.year);
+  }
+  if (data.eventDate !== undefined) {
+    updateData.eventDate = data.eventDate?.trim() || null;
+  }
+  if (data.yearsOperating !== undefined) {
+    updateData.yearsOperating = data.yearsOperating?.trim() || null;
+  }
+  if (data.headline !== undefined) {
+    updateData.headline = data.headline?.trim() || null;
+  }
+  if (typeof data.summary === "string" && data.summary.trim()) {
+    updateData.summary = data.summary.trim();
+  }
+  if (data.sourceName !== undefined) {
+    updateData.sourceName = data.sourceName?.trim() || null;
+  }
+  if (data.sourceUrl !== undefined) {
+    updateData.sourceUrl = data.sourceUrl?.trim() || null;
+  }
+  if (data.imageUrl !== undefined) {
+    updateData.imageUrl = data.imageUrl?.trim() || null;
+  }
+  if (data.bookstoreId !== undefined) {
+    updateData.bookstoreId = data.bookstoreId?.trim() || null;
+  }
+
+  await db.update(bookstoreNews).set(updateData).where(eq(bookstoreNews.id, id));
+  return true;
+}
+
+export async function deleteBookstoreNewsEntry(id: string): Promise<boolean> {
+  await ensureDb();
+  await db.delete(bookstoreNews).where(eq(bookstoreNews.id, id));
   return true;
 }
 
