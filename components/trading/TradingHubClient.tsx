@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookmarkWithDetails } from "@/lib/db/queries";
 import { parseDimensions } from "@/lib/utils/dimensions";
+import { parseTradePhotos } from "@/lib/utils/trade-photos";
+import {
+  BAZAAR_CART_STORAGE_KEY,
+  loadTradeCart,
+  saveTradeCart,
+  clearTradeCart,
+} from "@/lib/utils/trade-cart";
+import { MissingUSStatesResult } from "@/lib/utils/us-states";
 import { BookmarkInspector } from "@/components/exhibit/BookmarkInspector";
 import { Header } from "@/components/ui/Header";
 import { Footer } from "@/components/ui/Footer";
@@ -30,16 +38,22 @@ import {
   Edit3,
   ChevronDown,
   Loader2,
+  FileWarning,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { TradeImageUploader } from "./TradeImageUploader";
 import { TraderLeaderboard } from "./TraderLeaderboard";
+import { MissingStatesCard } from "./MissingStatesCard";
+import { EditTradeDetailsModal } from "./EditTradeDetailsModal";
 import { TraderLeaderboardEntry } from "@/lib/utils/trader-leaderboard";
 
 export interface TradingHubClientProps {
   initialBookmarks: BookmarkWithDetails[];
   initialContent?: Record<string, string>;
   initialLeaderboard?: TraderLeaderboardEntry[];
+  missingStatesData?: MissingUSStatesResult;
+  isAdmin?: boolean;
 }
 
 export interface FAQItem {
@@ -88,9 +102,15 @@ export function TradingHubClient({
   initialBookmarks,
   initialContent = {},
   initialLeaderboard = [],
+  missingStatesData,
+  isAdmin = false,
 }: TradingHubClientProps) {
   const searchParams = useSearchParams();
   const isEditing = searchParams?.get("edit") === "true";
+
+  // Local copy of bookmarks so curator quick-edits update cards & inspector live
+  const [bookmarks, setBookmarks] = useState<BookmarkWithDetails[]>(initialBookmarks);
+  const [editingTradeItem, setEditingTradeItem] = useState<BookmarkWithDetails | null>(null);
 
   // Editable Page Content State
   const [content, setContent] = useState<Record<string, string>>({
@@ -189,9 +209,10 @@ export function TradingHubClient({
   const [selectedBookstore, setSelectedBookstore] = useState("all");
   const [selectedCondition, setSelectedCondition] = useState("all");
 
-  // Trade Proposal Basket State
+  // Trade Proposal Basket State (persisted in localStorage without sign-in)
   const [selectedBookmarks, setSelectedBookmarks] = useState<BookmarkWithDetails[]>([]);
   const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
+  const cartHydratedRef = useRef(false);
   const [isProposalModalOpen, setIsProposalModalOpen] = useState(false);
   const [proposalSubmitted, setProposalSubmitted] = useState(false);
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
@@ -200,6 +221,29 @@ export function TradingHubClient({
   const [collectorEmail, setCollectorEmail] = useState("");
   const [offeredItemsText, setOfferedItemsText] = useState("");
   const [offeredImages, setOfferedImages] = useState<string[]>([]);
+
+  // Restore saved trade cart from localStorage on mount & reconcile against live stock
+  useEffect(() => {
+    const restored = loadTradeCart(BAZAAR_CART_STORAGE_KEY, bookmarks);
+    if (restored.selectedIds.length > 0) {
+      const restoredItems = restored.selectedIds
+        .map((id) => bookmarks.find((b) => b.id === id))
+        .filter((b): b is BookmarkWithDetails => Boolean(b));
+      setSelectedBookmarks(restoredItems);
+      setSelectedQuantities(restored.quantities);
+    }
+    cartHydratedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Save trade cart changes to localStorage
+  useEffect(() => {
+    if (!cartHydratedRef.current) return;
+    saveTradeCart(BAZAAR_CART_STORAGE_KEY, {
+      selectedIds: selectedBookmarks.map((b) => b.id),
+      quantities: selectedQuantities,
+    });
+  }, [selectedBookmarks, selectedQuantities]);
 
   // Toggle selection for trade proposal
   const toggleBookmarkSelection = (bookmark: BookmarkWithDetails) => {
@@ -231,6 +275,7 @@ export function TradingHubClient({
   const clearSelection = () => {
     setSelectedBookmarks([]);
     setSelectedQuantities({});
+    clearTradeCart(BAZAAR_CART_STORAGE_KEY);
   };
 
   const updateQuantity = (id: string, delta: number, maxQty: number) => {
@@ -263,17 +308,17 @@ export function TradingHubClient({
   // Unique bookstores represented in trade inventory
   const uniqueBookstores = useMemo(() => {
     const map = new Map<string, string>();
-    initialBookmarks.forEach((bm) => {
+    bookmarks.forEach((bm) => {
       if (bm.bookstore) {
         map.set(bm.bookstore.id, bm.bookstore.name);
       }
     });
     return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
-  }, [initialBookmarks]);
+  }, [bookmarks]);
 
   // Filtered Bookmarks List
   const filteredBookmarks = useMemo(() => {
-    return initialBookmarks.filter((bm) => {
+    return bookmarks.filter((bm) => {
       if (selectedBookstore !== "all" && bm.bookstoreId !== selectedBookstore) {
         return false;
       }
@@ -291,7 +336,7 @@ export function TradingHubClient({
       }
       return true;
     });
-  }, [initialBookmarks, selectedBookstore, selectedCondition, searchQuery]);
+  }, [bookmarks, selectedBookstore, selectedCondition, searchQuery]);
 
   // Submit Trade Proposal directly to the backend database
   const handleSendProposal = async (e: React.FormEvent) => {
@@ -328,6 +373,7 @@ export function TradingHubClient({
         throw new Error(data.error || "Failed to submit trade proposal.");
       }
 
+      clearTradeCart(BAZAAR_CART_STORAGE_KEY);
       setProposalSubmitted(true);
     } catch (err: any) {
       console.error("Trade proposal submission error:", err);
@@ -506,6 +552,49 @@ export function TradingHubClient({
     );
   };
 
+  const renderDuplicateBadge = (bookmark: BookmarkWithDetails) => {
+    const extraPhotos = parseTradePhotos(bookmark.tradePhotos);
+    const hasCondition = Boolean(bookmark.tradeCondition?.trim());
+    if (!hasCondition && extraPhotos.length === 0) return null;
+
+    return (
+      <button
+        type="button"
+        onClick={() => setInspectingBookmark(bookmark)}
+        className="mx-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-serif font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+        title={bookmark.tradeCondition || "View extra duplicate photos"}
+      >
+        <FileWarning className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+        <span>{hasCondition ? "Duplicate condition note" : "Extra duplicate photos"}</span>
+        {extraPhotos.length > 0 && (
+          <span className="inline-flex items-center gap-0.5 font-mono text-[9px] text-amber-700 pl-0.5">
+            <Camera className="w-2.5 h-2.5" />
+            {extraPhotos.length}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const renderCuratorQuickEditButton = (bookmark: BookmarkWithDetails) => {
+    if (!isAdmin) return null;
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setEditingTradeItem(bookmark);
+        }}
+        aria-label={`Edit duplicate details for ${bookmark.title}`}
+        title="Edit Bazaar-only duplicate condition & photos"
+        className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-serif font-semibold bg-white/95 hover:bg-amber-50 text-stone-700 hover:text-amber-900 border border-[#E8E2D5] hover:border-amber-300 shadow-xs transition-colors cursor-pointer"
+      >
+        <Edit3 className="w-3 h-3 text-amber-600" />
+        <span className="hidden sm:inline">Edit Duplicate</span>
+      </button>
+    );
+  };
+
   const renderPortraitCard = (bookmark: BookmarkWithDetails) => {
     const isSelected = selectedBookmarks.some((b) => b.id === bookmark.id);
     const qty = bookmark.tradeQuantity || 1;
@@ -529,6 +618,8 @@ export function TradingHubClient({
           </span>
         </div>
 
+        {renderCuratorQuickEditButton(bookmark)}
+
         {/* Bookmark Visual Display Container */}
         <div
           onClick={() => setInspectingBookmark(bookmark)}
@@ -548,7 +639,7 @@ export function TradingHubClient({
 
         {/* Bookmark Metadata & Centered Action Footer */}
         <div className="p-4 bg-white border-t border-[#E8E2D5] space-y-3 flex-1 flex flex-col justify-between">
-          <div className="space-y-1 text-center">
+          <div className="space-y-1.5 text-center">
             <h4
               onClick={() => setInspectingBookmark(bookmark)}
               className="font-serif text-sm font-bold text-stone-900 leading-snug line-clamp-2 hover:text-[#2563EB] cursor-pointer transition-colors"
@@ -564,6 +655,7 @@ export function TradingHubClient({
                 {bookmark.bookstore.name}
               </Link>
             )}
+            {renderDuplicateBadge(bookmark)}
           </div>
 
           {/* Small Centered Add / Quantity Button */}
@@ -598,6 +690,8 @@ export function TradingHubClient({
           </span>
         </div>
 
+        {renderCuratorQuickEditButton(bookmark)}
+
         {/* Bookmark Visual Display Container (Short and Wide) */}
         <div
           onClick={() => setInspectingBookmark(bookmark)}
@@ -617,7 +711,7 @@ export function TradingHubClient({
 
         {/* Bookmark Metadata & Centered Action Footer */}
         <div className="p-4 bg-white border-t border-[#E8E2D5] space-y-3 flex-1 flex flex-col justify-between">
-          <div className="space-y-1 text-center">
+          <div className="space-y-1.5 text-center">
             <h4
               onClick={() => setInspectingBookmark(bookmark)}
               className="font-serif text-sm font-bold text-stone-900 leading-snug line-clamp-2 hover:text-[#2563EB] cursor-pointer transition-colors"
@@ -633,6 +727,7 @@ export function TradingHubClient({
                 {bookmark.bookstore.name}
               </Link>
             )}
+            {renderDuplicateBadge(bookmark)}
           </div>
 
           {/* Small Centered Add / Quantity Button */}
@@ -887,8 +982,10 @@ export function TradingHubClient({
             )}
           </section>
 
-          {/* Right Column: FAQ Questions (Clean side column pushed all the way to the right side) */}
+          {/* Right Column: Missing States + FAQ Questions + Leaderboard */}
           <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 space-y-4">
+            {missingStatesData && <MissingStatesCard data={missingStatesData} />}
+
             {isEditing ? (
               <div className="p-4 rounded-2xl bg-[#FAF8F5] border-2 border-dashed border-[#E8E2D5] space-y-4">
                 <div className="space-y-3">
@@ -978,9 +1075,12 @@ export function TradingHubClient({
                 </div>
 
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-serif font-bold text-sm text-stone-100">
                       {totalTradeItemsCount} {totalTradeItemsCount === 1 ? "Bookmark" : "Bookmarks"} in Trade Tray
+                    </span>
+                    <span className="text-[10px] font-mono text-emerald-300/90 bg-emerald-950/60 border border-emerald-700/50 px-2 py-0.5 rounded-full">
+                      Saved in browser
                     </span>
                     <button
                       type="button"
@@ -1090,7 +1190,7 @@ export function TradingHubClient({
                       onClick={() => {
                         setIsProposalModalOpen(false);
                         setProposalSubmitted(false);
-                        setSelectedBookmarks([]);
+                        clearSelection();
                         setCollectorName("");
                         setCollectorEmail("");
                         setOfferedItemsText("");
@@ -1241,11 +1341,42 @@ export function TradingHubClient({
                   bookmark={inspectingBookmark}
                   onClose={() => setInspectingBookmark(null)}
                   tradeAction={renderInspectorTradeAction(inspectingBookmark)}
+                  showTradeDetails={true}
                 />
               </motion.div>
             </div>
           )}
         </AnimatePresence>
+
+        {/* Curator Quick Edit Modal for Bazaar-Only Duplicate Details */}
+        <EditTradeDetailsModal
+          isOpen={Boolean(editingTradeItem)}
+          onClose={() => setEditingTradeItem(null)}
+          item={editingTradeItem}
+          endpointType="bookmarks"
+          onSuccess={(updated) => {
+            setBookmarks((prev) =>
+              prev.map((bm) =>
+                bm.id === updated.id
+                  ? {
+                      ...bm,
+                      tradeCondition: updated.tradeCondition,
+                      tradePhotos: updated.tradePhotos,
+                    }
+                  : bm
+              )
+            );
+            setInspectingBookmark((prev) =>
+              prev && prev.id === updated.id
+                ? {
+                    ...prev,
+                    tradeCondition: updated.tradeCondition,
+                    tradePhotos: updated.tradePhotos,
+                  }
+                : prev
+            );
+          }}
+        />
       </main>
 
       {/* Floating Curator Toolbar in Edit Mode */}

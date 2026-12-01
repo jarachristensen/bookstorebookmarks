@@ -1,6 +1,11 @@
 import React, { Suspense } from "react";
 import { getPageContent } from "@/lib/db/page-content";
-import { getTradeBookmarks, getAllTradeProposals } from "@/lib/db/queries";
+import {
+  getTradeBookmarks,
+  getAllTradeProposals,
+  getMissingUSStates,
+} from "@/lib/db/queries";
+import { getAdminSession } from "@/lib/auth";
 import { TradingHubClient } from "@/components/trading/TradingHubClient";
 import { computeTraderLeaderboard } from "@/lib/utils/trader-leaderboard";
 
@@ -13,11 +18,14 @@ export const metadata = {
 };
 
 export default async function TradingPage() {
-  const [content, tradeBookmarks, tradeProposals] = await Promise.all([
-    getPageContent("trading"),
-    getTradeBookmarks(),
-    getAllTradeProposals(),
-  ]);
+  const [content, tradeBookmarks, tradeProposals, missingStates, isAdmin] =
+    await Promise.all([
+      getPageContent("trading"),
+      getTradeBookmarks(),
+      getAllTradeProposals(),
+      getMissingUSStates(),
+      getAdminSession(),
+    ]);
 
   const leaderboard = computeTraderLeaderboard(tradeProposals);
 
@@ -35,6 +43,8 @@ export default async function TradingPage() {
         initialBookmarks={tradeBookmarks}
         initialContent={content}
         initialLeaderboard={leaderboard}
+        missingStatesData={missingStates}
+        isAdmin={isAdmin}
       />
     </Suspense>
   );

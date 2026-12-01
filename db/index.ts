@@ -133,6 +133,8 @@ export async function initDb() {
       is_featured INTEGER NOT NULL DEFAULT 0,
       is_bookseller_ticket INTEGER NOT NULL DEFAULT 0,
       trade_quantity INTEGER NOT NULL DEFAULT 0,
+      trade_condition TEXT,
+      trade_photos TEXT,
       display_order INTEGER NOT NULL DEFAULT 0,
       accent_color TEXT,
       created_at TEXT NOT NULL,
@@ -148,6 +150,14 @@ export async function initDb() {
   // Migrate bookmarks table if is_bookseller_ticket column does not exist
   try {
     await client.execute(`ALTER TABLE bookmarks ADD COLUMN is_bookseller_ticket INTEGER NOT NULL DEFAULT 0;`);
+  } catch (_) {}
+
+  // Migrate bookmarks table for Bazaar-only duplicate condition & photos
+  try {
+    await client.execute(`ALTER TABLE bookmarks ADD COLUMN trade_condition TEXT;`);
+  } catch (_) {}
+  try {
+    await client.execute(`ALTER TABLE bookmarks ADD COLUMN trade_photos TEXT;`);
   } catch (_) {}
 
   await client.execute(`
@@ -216,6 +226,8 @@ export async function initDb() {
       front_image_url TEXT NOT NULL,
       back_image_url TEXT,
       trade_quantity INTEGER NOT NULL DEFAULT 1,
+      trade_condition TEXT,
+      trade_photos TEXT,
       dimensions TEXT DEFAULT '2" × 7"',
       material TEXT DEFAULT 'Printed Cardstock',
       condition TEXT DEFAULT 'Collectible',
@@ -228,6 +240,12 @@ export async function initDb() {
 
   try {
     await client.execute(`ALTER TABLE non_bookstore_bookmarks ADD COLUMN tags TEXT;`);
+  } catch (_) {}
+  try {
+    await client.execute(`ALTER TABLE non_bookstore_bookmarks ADD COLUMN trade_condition TEXT;`);
+  } catch (_) {}
+  try {
+    await client.execute(`ALTER TABLE non_bookstore_bookmarks ADD COLUMN trade_photos TEXT;`);
   } catch (_) {}
 
   await client.execute(`

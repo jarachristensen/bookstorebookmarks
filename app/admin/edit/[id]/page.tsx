@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { getBookmarkBySlug, getAllBookstores } from "@/lib/db/queries";
 import { BookmarkForm, BookmarkFormData } from "@/components/admin/BookmarkForm";
+import { parseTradePhotos } from "@/lib/utils/trade-photos";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,8 @@ export default async function AdminEditBookmarkPage({
       isFeatured: bookmark.isFeatured,
       isBooksellerTicket: bookmark.isBooksellerTicket || false,
       tradeQuantity: bookmark.tradeQuantity ?? 0,
+      tradeCondition: bookmark.tradeCondition || "",
+      tradePhotos: parseTradePhotos(bookmark.tradePhotos),
       displayOrder: bookmark.displayOrder,
       accentColor: bookmark.accentColor || "#881337",
     },

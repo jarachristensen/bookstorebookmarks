@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { NonBookstoreBookmark } from "@/db/schema";
 import { parseDimensions } from "@/lib/utils/dimensions";
+import { parseTradePhotos } from "@/lib/utils/trade-photos";
+import {
+  OTHER_BOOKMARKS_CART_STORAGE_KEY,
+  loadTradeCart,
+  saveTradeCart,
+  clearTradeCart,
+} from "@/lib/utils/trade-cart";
 import { Header } from "@/components/ui/Header";
 import { FormattedText } from "@/components/ui/FormattedText";
 import {
@@ -25,27 +32,36 @@ import {
   Tag,
   Sparkles,
   ZoomIn,
+  Edit3,
+  FileWarning,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { BookmarkZoomLightbox } from "@/components/exhibit/BookmarkZoomLightbox";
 import { TradeImageUploader } from "./TradeImageUploader";
+import { EditTradeDetailsModal } from "./EditTradeDetailsModal";
 
 
 export interface OtherBookmarksHubClientProps {
   initialBookmarks: NonBookstoreBookmark[];
   initialContent?: Record<string, string>;
+  isAdmin?: boolean;
 }
 
 export function OtherBookmarksHubClient({
   initialBookmarks,
   initialContent = {},
+  isAdmin = false,
 }: OtherBookmarksHubClientProps) {
   const [bookmarks, setBookmarks] = useState<NonBookstoreBookmark[]>(initialBookmarks);
+  const [editingTradeItem, setEditingTradeItem] = useState<NonBookstoreBookmark | null>(null);
+  const [zoomedTradePhoto, setZoomedTradePhoto] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
-  // Selected for swap tray
+  // Selected for swap tray (persisted in localStorage without sign-in)
   const [selectedBookmarkIds, setSelectedBookmarkIds] = useState<string[]>([]);
+  const cartHydratedRef = useRef(false);
   const [isTrayOpen, setIsTrayOpen] = useState(false);
   const [isProposalModalOpen, setIsProposalModalOpen] = useState(false);
 
@@ -113,6 +129,32 @@ export function OtherBookmarksHubClient({
     return bookmarks.filter((bm) => selectedBookmarkIds.includes(bm.id));
   }, [bookmarks, selectedBookmarkIds]);
 
+  // Restore saved Other Bookmarks cart on mount & reconcile against live stock
+  useEffect(() => {
+    const restored = loadTradeCart(OTHER_BOOKMARKS_CART_STORAGE_KEY, bookmarks);
+    if (restored.selectedIds.length > 0) {
+      setSelectedBookmarkIds(restored.selectedIds);
+      setSelectedQuantities(restored.quantities);
+    }
+    cartHydratedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist cart changes to localStorage
+  useEffect(() => {
+    if (!cartHydratedRef.current) return;
+    saveTradeCart(OTHER_BOOKMARKS_CART_STORAGE_KEY, {
+      selectedIds: selectedBookmarkIds,
+      quantities: selectedQuantities,
+    });
+  }, [selectedBookmarkIds, selectedQuantities]);
+
+  const clearSelection = () => {
+    setSelectedBookmarkIds([]);
+    setSelectedQuantities({});
+    clearTradeCart(OTHER_BOOKMARKS_CART_STORAGE_KEY);
+  };
+
   const toggleSelectBookmark = (id: string) => {
     setSelectedBookmarkIds((prev) => {
       if (prev.includes(id)) {
@@ -135,6 +177,73 @@ export function OtherBookmarksHubClient({
       const nextVal = Math.min(Math.max(1, current + delta), maxQty);
       return { ...prev, [id]: nextVal };
     });
+  };
+
+  const renderCardTradeAction = (bm: NonBookstoreBookmark) => {
+    const isSelected = selectedBookmarkIds.includes(bm.id);
+    const maxQty = Math.max(1, bm.tradeQuantity || 1);
+    const currentQty = selectedQuantities[bm.id] || 1;
+
+    if (!isSelected) {
+      return (
+        <button
+          type="button"
+          onClick={() => toggleSelectBookmark(bm.id)}
+          className="w-full py-1.5 px-3 rounded-lg text-xs font-serif font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-stone-100 hover:bg-stone-200 text-stone-800"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          <span>+ Add to Swap</span>
+        </button>
+      );
+    }
+
+    if (maxQty <= 1) {
+      return (
+        <button
+          type="button"
+          onClick={() => toggleSelectBookmark(bm.id)}
+          className="w-full py-1.5 px-3 rounded-lg text-xs font-serif font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer bg-[#2563EB] text-white shadow-xs"
+        >
+          <Check className="w-3.5 h-3.5" />
+          <span>Selected</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="w-full flex items-center justify-between gap-1 bg-[#2563EB] text-white rounded-lg p-1 shadow-xs">
+        <button
+          type="button"
+          aria-label={`Decrease ${bm.title} card quantity`}
+          onClick={() => {
+            if (currentQty <= 1) {
+              toggleSelectBookmark(bm.id);
+            } else {
+              updateQuantity(bm.id, -1, maxQty);
+            }
+          }}
+          title={currentQty <= 1 ? "Remove from trade tray" : "Decrease quantity"}
+          className="w-7 h-6 flex items-center justify-center rounded bg-white/15 hover:bg-white/25 text-white font-bold text-xs cursor-pointer transition-colors"
+        >
+          −
+        </button>
+        <span
+          className="font-mono text-xs font-bold px-2 select-none"
+          data-testid={`card-qty-${bm.id}`}
+        >
+          {currentQty} / {maxQty}
+        </span>
+        <button
+          type="button"
+          aria-label={`Increase ${bm.title} card quantity`}
+          onClick={() => updateQuantity(bm.id, 1, maxQty)}
+          disabled={currentQty >= maxQty}
+          className="w-7 h-6 flex items-center justify-center rounded bg-white/15 hover:bg-white/25 disabled:opacity-30 text-white font-bold text-xs cursor-pointer transition-colors"
+        >
+          +
+        </button>
+      </div>
+    );
   };
 
   const totalTradeItemsCount = useMemo(() => {
@@ -198,6 +307,7 @@ export function OtherBookmarksHubClient({
         throw new Error(data.error || "Failed to submit trade proposal.");
       }
 
+      clearTradeCart(OTHER_BOOKMARKS_CART_STORAGE_KEY);
       setProposalSuccess(true);
     } catch (err: any) {
       setSubmitError(err.message || "An unexpected error occurred. Please try again.");
@@ -388,6 +498,23 @@ export function OtherBookmarksHubClient({
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
+
+                    {/* Curator Quick Edit Button */}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingTradeItem(bm);
+                        }}
+                        aria-label={`Edit duplicate details for ${bm.title}`}
+                        title="Edit duplicate condition & extra photos"
+                        className="absolute top-2 left-2 px-2 py-1 rounded-full bg-white/95 hover:bg-amber-50 text-stone-700 hover:text-amber-900 border border-[#E8E2D5] hover:border-amber-300 shadow-xs text-[10px] font-serif font-semibold inline-flex items-center gap-1 z-10 cursor-pointer"
+                      >
+                        <Edit3 className="w-2.5 h-2.5 text-amber-600" />
+                        <span>Edit Duplicate</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Card Info & Select Button */}
@@ -408,29 +535,33 @@ export function OtherBookmarksHubClient({
                           <span>{bm.notes}</span>
                         </p>
                       )}
+                      {(() => {
+                        const extraPhotos = parseTradePhotos(bm.tradePhotos);
+                        const hasCond = Boolean(bm.tradeCondition?.trim());
+                        if (!hasCond && extraPhotos.length === 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInspectingBookmark(bm);
+                              setInspectSide("front");
+                            }}
+                            className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-serif font-semibold bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                          >
+                            <FileWarning className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                            <span>{hasCond ? "Duplicate condition note" : "Extra duplicate photos"}</span>
+                            {extraPhotos.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 font-mono text-[9px] text-amber-700">
+                                <Camera className="w-2.5 h-2.5" />
+                                {extraPhotos.length}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })()}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleSelectBookmark(bm.id)}
-                      className={`w-full py-1.5 px-3 rounded-lg text-xs font-serif font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        isSelected
-                          ? "bg-[#2563EB] text-white shadow-xs"
-                          : "bg-stone-100 hover:bg-stone-200 text-stone-800"
-                      }`}
-                    >
-                      {isSelected ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Selected</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>+ Add to Swap</span>
-                        </>
-                      )}
-                    </button>
+                    {renderCardTradeAction(bm)}
                   </div>
                 </div>
               );
@@ -454,11 +585,16 @@ export function OtherBookmarksHubClient({
                   {totalTradeItemsCount}
                 </div>
                 <div>
-                  <h4 className="font-serif font-bold text-sm leading-tight">
-                    {totalTradeItemsCount === 1
-                      ? "1 Item Selected"
-                      : `${totalTradeItemsCount} Items Selected`}
-                  </h4>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="font-serif font-bold text-sm leading-tight">
+                      {totalTradeItemsCount === 1
+                        ? "1 Item Selected"
+                        : `${totalTradeItemsCount} Items Selected`}
+                    </h4>
+                    <span className="text-[10px] font-mono text-emerald-300/90 bg-emerald-950/60 border border-emerald-700/50 px-2 py-0.5 rounded-full">
+                      Saved in browser
+                    </span>
+                  </div>
                   <p className="text-[11px] text-stone-400 font-serif">
                     Ready to propose an exchange
                   </p>
@@ -467,11 +603,8 @@ export function OtherBookmarksHubClient({
 
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => {
-                    setSelectedBookmarkIds([]);
-                    setSelectedQuantities({});
-                  }}
-                  className="px-3 py-2 rounded-xl text-xs font-serif text-stone-400 hover:text-white hover:bg-stone-800 transition-colors"
+                  onClick={clearSelection}
+                  className="px-3 py-2 rounded-xl text-xs font-serif text-stone-400 hover:text-white hover:bg-stone-800 transition-colors cursor-pointer"
                 >
                   Clear
                 </button>
@@ -517,7 +650,7 @@ export function OtherBookmarksHubClient({
                   <Button
                     onClick={() => {
                       setIsProposalModalOpen(false);
-                      setSelectedBookmarkIds([]);
+                      clearSelection();
                       setProposalSuccess(false);
                       setCollectorName("");
                       setCollectorEmail("");
@@ -836,29 +969,57 @@ export function OtherBookmarksHubClient({
                 </div>
               )}
 
-              {/* Modal Swap Action */}
+              {/* Duplicate Copy Condition(s) & Extra Photos */}
+              {(() => {
+                const extraPhotos = parseTradePhotos(inspectingBookmark.tradePhotos);
+                const cond = inspectingBookmark.tradeCondition?.trim() || "";
+                if (!cond && extraPhotos.length === 0) return null;
+                return (
+                  <div
+                    data-testid="other-bazaar-duplicate-details"
+                    className="w-full max-w-xl bg-amber-50/90 border border-amber-200 rounded-2xl p-4 text-left shadow-2xs space-y-2.5"
+                  >
+                    <div className="flex items-center gap-1.5 text-amber-900 font-mono font-bold text-[11px] uppercase tracking-wider">
+                      <FileWarning className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>Duplicate Copy Condition(s)</span>
+                    </div>
+                    {cond && (
+                      <p className="font-serif text-xs text-stone-800 leading-relaxed whitespace-pre-wrap">
+                        {cond}
+                      </p>
+                    )}
+                    {extraPhotos.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="block font-mono text-[10px] text-amber-800 uppercase">
+                          Extra Duplicate Photos ({extraPhotos.length}) — click to zoom
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {extraPhotos.map((url, idx) => (
+                            <button
+                              key={`${url}-${idx}`}
+                              type="button"
+                              onClick={() => setZoomedTradePhoto(url)}
+                              className="relative w-16 h-20 rounded-lg overflow-hidden bg-white border border-amber-200 hover:border-[#2563EB] shadow-2xs cursor-pointer"
+                            >
+                              <Image
+                                src={url}
+                                alt={`${inspectingBookmark.title} duplicate detail ${idx + 1}`}
+                                fill
+                                unoptimized
+                                className="object-contain p-0.5"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Modal Swap Action (supports multi-copy quantity selection) */}
               <div className="pt-2 w-full max-w-xs">
-                <button
-                  type="button"
-                  onClick={() => toggleSelectBookmark(inspectingBookmark.id)}
-                  className={`w-full py-2 px-4 rounded-xl text-xs font-serif font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    selectedBookmarkIds.includes(inspectingBookmark.id)
-                      ? "bg-[#2563EB] text-white shadow-xs"
-                      : "bg-[#18181B] hover:bg-black text-white"
-                  }`}
-                >
-                  {selectedBookmarkIds.includes(inspectingBookmark.id) ? (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Added to Swap Proposal</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-4 h-4" />
-                      <span>+ Add This Bookmark to Swap</span>
-                    </>
-                  )}
-                </button>
+                {renderCardTradeAction(inspectingBookmark)}
               </div>
             </div>
           </div>
@@ -868,25 +1029,63 @@ export function OtherBookmarksHubClient({
       {/* Fullscreen Pan & Zoom Lightbox for Other Bookmarks */}
       {inspectingBookmark && (
         <BookmarkZoomLightbox
-          isOpen={isZoomLightboxOpen}
-          onClose={() => setIsZoomLightboxOpen(false)}
-          imageUrl={
-            inspectSide === "back" && inspectingBookmark.backImageUrl
-              ? inspectingBookmark.backImageUrl
-              : inspectingBookmark.frontImageUrl
-          }
-          alt={inspectingBookmark.title}
-          title={inspectingBookmark.title}
-          subtitle={getBookmarkTags(inspectingBookmark).join(" · ")}
-          notes={inspectingBookmark.notes}
-          flipSide={{
-            current: inspectSide === "back" ? "back" : "front",
-            onToggle: () =>
-              setInspectSide((prev) => (prev === "front" ? "back" : "front")),
-            hasBack: !!inspectingBookmark.backImageUrl,
+          isOpen={isZoomLightboxOpen || Boolean(zoomedTradePhoto)}
+          onClose={() => {
+            setIsZoomLightboxOpen(false);
+            setZoomedTradePhoto(null);
           }}
+          imageUrl={
+            zoomedTradePhoto ||
+            (inspectSide === "back" && inspectingBookmark.backImageUrl
+              ? inspectingBookmark.backImageUrl
+              : inspectingBookmark.frontImageUrl)
+          }
+          alt={zoomedTradePhoto ? `${inspectingBookmark.title} — Duplicate Photo` : inspectingBookmark.title}
+          title={zoomedTradePhoto ? `${inspectingBookmark.title} (Duplicate Photo)` : inspectingBookmark.title}
+          subtitle={getBookmarkTags(inspectingBookmark).join(" · ")}
+          notes={zoomedTradePhoto ? inspectingBookmark.tradeCondition || undefined : inspectingBookmark.notes}
+          flipSide={
+            zoomedTradePhoto
+              ? undefined
+              : {
+                  current: inspectSide === "back" ? "back" : "front",
+                  onToggle: () =>
+                    setInspectSide((prev) => (prev === "front" ? "back" : "front")),
+                  hasBack: !!inspectingBookmark.backImageUrl,
+                }
+          }
         />
       )}
+
+      {/* Curator Quick Edit Modal for Duplicate Details */}
+      <EditTradeDetailsModal
+        isOpen={Boolean(editingTradeItem)}
+        onClose={() => setEditingTradeItem(null)}
+        item={editingTradeItem}
+        endpointType="other-bookmarks"
+        onSuccess={(updated) => {
+          setBookmarks((prev) =>
+            prev.map((bm) =>
+              bm.id === updated.id
+                ? {
+                    ...bm,
+                    tradeCondition: updated.tradeCondition,
+                    tradePhotos: updated.tradePhotos,
+                  }
+                : bm
+            )
+          );
+          setInspectingBookmark((prev) =>
+            prev && prev.id === updated.id
+              ? {
+                  ...prev,
+                  tradeCondition: updated.tradeCondition,
+                  tradePhotos: updated.tradePhotos,
+                }
+              : prev
+          );
+        }}
+      />
     </div>
   );
 }

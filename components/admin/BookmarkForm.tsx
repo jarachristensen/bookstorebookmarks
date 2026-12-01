@@ -8,6 +8,7 @@ import { MarkdownRenderer } from "@/components/exhibit/MarkdownRenderer";
 import { Button } from "@/components/ui/Button";
 import { Bookstore } from "@/db/schema";
 import { parseDimensions } from "@/lib/utils/dimensions";
+import { compressImageIfNeeded } from "@/lib/utils/image-compressor";
 import {
   Bookmark,
   Building2,
@@ -23,8 +24,13 @@ import {
   ArrowLeftRight,
   Loader2,
   Search,
+  Upload,
+  Trash2,
+  Camera,
+  FileWarning,
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 
 export interface BookmarkFormData {
   bookmark: {
@@ -43,6 +49,8 @@ export interface BookmarkFormData {
     isFeatured: boolean;
     isBooksellerTicket?: boolean;
     tradeQuantity?: number;
+    tradeCondition?: string;
+    tradePhotos?: string[];
     displayOrder: number;
     accentColor: string;
   };
@@ -80,8 +88,10 @@ export function BookmarkForm({
   const [loading, setLoading] = useState(false);
   const [isUploadingFront, setIsUploadingFront] = useState(false);
   const [isUploadingBack, setIsUploadingBack] = useState(false);
+  const [isUploadingTradePhotos, setIsUploadingTradePhotos] = useState(false);
   const [error, setError] = useState("");
   const [blurbTab, setBlurbTab] = useState<"edit" | "preview">("edit");
+  const tradePhotoInputRef = useRef<HTMLInputElement>(null);
 
   // Existing stores list state & Autocomplete Dropdown State
   const [bookstoresList, setBookstoresList] = useState<Bookstore[]>(existingBookstores);
@@ -110,6 +120,8 @@ export function BookmarkForm({
         isFeatured: false,
         isBooksellerTicket: false,
         tradeQuantity: 0,
+        tradeCondition: "",
+        tradePhotos: [],
         displayOrder: 0,
         accentColor: "#881337",
       },
@@ -207,7 +219,7 @@ export function BookmarkForm({
     e.preventDefault();
     setError("");
 
-    if (isUploadingFront || isUploadingBack) {
+    if (isUploadingFront || isUploadingBack || isUploadingTradePhotos) {
       setError("Scans are still uploading. Please wait a moment for the upload to finish before saving.");
       return;
     }
@@ -244,6 +256,8 @@ export function BookmarkForm({
             ? Number(formData.bookmark.yearProduced)
             : null,
           tradeQuantity: Number(formData.bookmark.tradeQuantity) || 0,
+          tradeCondition: formData.bookmark.tradeCondition?.trim() || null,
+          tradePhotos: formData.bookmark.tradePhotos || [],
         },
         bookstore: {
           ...formData.bookstore,
@@ -702,6 +716,144 @@ export function BookmarkForm({
             }
             className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
           />
+        </div>
+
+        {/* Bookmark Bazaar Only: Duplicate Condition(s) & Extra Photos */}
+        <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-900 uppercase tracking-wider">
+              <FileWarning className="w-3.5 h-3.5 text-amber-600" />
+              <span>Duplicate Condition(s) &amp; Extra Photos (Bookmark Bazaar Only)</span>
+            </div>
+            <span className="text-[10px] font-sans text-amber-800 bg-amber-100/80 border border-amber-200 px-2 py-0.5 rounded-full">
+              Hidden from main Archive &amp; Bookstore pages
+            </span>
+          </div>
+
+          <div>
+            <label className="block text-xs font-serif font-semibold text-stone-800 mb-1">
+              Duplicate Condition(s)
+            </label>
+            <textarea
+              rows={2}
+              data-1p-ignore
+              autoComplete="off"
+              placeholder="e.g. Copy 1 has a tiny bend on bottom left corner; Copy 2 is crisp with slight back toning..."
+              value={formData.bookmark.tradeCondition || ""}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  bookmark: { ...formData.bookmark, tradeCondition: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 text-sm bg-white border border-amber-200 rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-400/40 font-serif"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-serif font-semibold text-stone-800">
+                Extra Duplicate Photos ({(formData.bookmark.tradePhotos || []).length})
+              </label>
+              <input
+                ref={tradePhotoInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={async (e) => {
+                  const files = e.target.files;
+                  if (!files || files.length === 0) return;
+                  setIsUploadingTradePhotos(true);
+                  setError("");
+                  try {
+                    const uploaded: string[] = [];
+                    for (const file of Array.from(files)) {
+                      const optimized = await compressImageIfNeeded(file);
+                      const fd = new FormData();
+                      fd.append("file", optimized);
+                      const res = await fetch("/api/upload", { method: "POST", body: fd });
+                      const data = await res.json().catch(() => ({ error: "Upload failed" }));
+                      if (!res.ok) throw new Error(data.error || "Upload failed");
+                      if (data.url || data.path) uploaded.push(data.url || data.path);
+                    }
+                    if (uploaded.length > 0) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        bookmark: {
+                          ...prev.bookmark,
+                          tradePhotos: [...(prev.bookmark.tradePhotos || []), ...uploaded],
+                        },
+                      }));
+                    }
+                  } catch (err: any) {
+                    setError(err.message || "Failed to upload duplicate photo.");
+                  } finally {
+                    setIsUploadingTradePhotos(false);
+                    if (tradePhotoInputRef.current) tradePhotoInputRef.current.value = "";
+                  }
+                }}
+              />
+              <button
+                type="button"
+                disabled={isUploadingTradePhotos}
+                onClick={() => tradePhotoInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-serif font-semibold text-amber-900 hover:bg-amber-50 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {isUploadingTradePhotos ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                    <span>Uploading...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Add Duplicate Photos</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {(formData.bookmark.tradePhotos || []).length > 0 ? (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                {(formData.bookmark.tradePhotos || []).map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="relative aspect-[3/4] rounded-lg overflow-hidden bg-white border border-amber-200 shadow-2xs"
+                  >
+                    <Image
+                      src={url}
+                      alt={`Duplicate photo ${idx + 1}`}
+                      fill
+                      unoptimized
+                      className="object-contain p-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          bookmark: {
+                            ...prev.bookmark,
+                            tradePhotos: (prev.bookmark.tradePhotos || []).filter((_, i) => i !== idx),
+                          },
+                        }))
+                      }
+                      aria-label={`Remove duplicate photo ${idx + 1}`}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-stone-900/80 text-white hover:bg-rose-600 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-[11px] font-serif text-stone-500">
+                <Camera className="w-3.5 h-3.5 text-stone-400" />
+                <span>Optional: upload close-up photos of wear or multiple copies for traders.</span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

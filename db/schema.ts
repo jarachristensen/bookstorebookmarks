@@ -68,6 +68,8 @@ export const bookmarks = sqliteTable("bookmarks", {
   isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),
   isBooksellerTicket: integer("is_bookseller_ticket", { mode: "boolean" }).notNull().default(false),
   tradeQuantity: integer("trade_quantity").notNull().default(0),
+  tradeCondition: text("trade_condition"),
+  tradePhotos: text("trade_photos"), // JSON stringified array of extra duplicate photo URLs (Bazaar only)
   displayOrder: integer("display_order").notNull().default(0),
   accentColor: text("accent_color"),
   createdAt: text("created_at").notNull(),
@@ -142,6 +144,8 @@ export const nonBookstoreBookmarks = sqliteTable("non_bookstore_bookmarks", {
   frontImageUrl: text("front_image_url").notNull(),
   backImageUrl: text("back_image_url"),
   tradeQuantity: integer("trade_quantity").notNull().default(1),
+  tradeCondition: text("trade_condition"),
+  tradePhotos: text("trade_photos"), // JSON stringified array of extra duplicate photo URLs (Bazaar only)
   dimensions: text("dimensions").default("2\" × 7\""),
   material: text("material").default("Printed Cardstock"),
   condition: text("condition").default("Collectible"),

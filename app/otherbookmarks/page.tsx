@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { getTradeNonBookstoreBookmarks } from "@/lib/db/queries";
+import { getAdminSession } from "@/lib/auth";
 import { OtherBookmarksHubClient } from "@/components/trading/OtherBookmarksHubClient";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,10 @@ export const metadata = {
 };
 
 export default async function OtherBookmarksPage() {
-  const tradeBookmarks = await getTradeNonBookstoreBookmarks();
+  const [tradeBookmarks, isAdmin] = await Promise.all([
+    getTradeNonBookstoreBookmarks(),
+    getAdminSession(),
+  ]);
 
   return (
     <Suspense
@@ -27,7 +31,10 @@ export default async function OtherBookmarksPage() {
         </div>
       }
     >
-      <OtherBookmarksHubClient initialBookmarks={tradeBookmarks} />
+      <OtherBookmarksHubClient
+        initialBookmarks={tradeBookmarks}
+        isAdmin={isAdmin}
+      />
     </Suspense>
   );
 }

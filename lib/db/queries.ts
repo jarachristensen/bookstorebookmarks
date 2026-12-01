@@ -16,6 +16,7 @@ import {
 import { eq, asc, desc, gt, and, ne, inArray } from "drizzle-orm";
 import { autoSyncStorefronts } from "@/lib/utils/storefront-sync";
 import { compareBookstoresAlphabetically } from "@/lib/utils/sorting";
+import { computeMissingUSStates, MissingUSStatesResult } from "@/lib/utils/us-states";
 
 let dbInitPromise: Promise<void> | null = null;
 export async function ensureDb() {
@@ -187,6 +188,41 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
 export async function getTradeBookmarks(): Promise<BookmarkWithDetails[]> {
   const allBookmarks = await getBookmarksWithBookstores();
   return allBookmarks.filter((bm) => (bm.tradeQuantity || 0) > 0);
+}
+
+/**
+ * Computes which of the 50 US states have zero bookmarks in the archive,
+ * counting only states represented by bookstores that have at least 1 bookmark.
+ */
+export async function getMissingUSStates(): Promise<MissingUSStatesResult> {
+  await ensureDb();
+  const allBookmarks = await db.select({ bookstoreId: bookmarks.bookstoreId }).from(bookmarks);
+  const representedStoreIds = new Set(allBookmarks.map((b) => b.bookstoreId));
+
+  if (representedStoreIds.size === 0) {
+    return computeMissingUSStates([]);
+  }
+
+  const allStores = await db.select().from(bookstores);
+  const rawStates: Array<string | null | undefined> = [];
+
+  for (const store of allStores) {
+    if (!representedStoreIds.has(store.id)) continue;
+    const country = (store.country || "").trim().toLowerCase();
+    const isUS =
+      !country ||
+      country === "united states" ||
+      country === "united states of america" ||
+      country === "usa" ||
+      country === "us" ||
+      country === "u.s." ||
+      country === "u.s.a.";
+    if (isUS && store.stateProvince) {
+      rawStates.push(store.stateProvince);
+    }
+  }
+
+  return computeMissingUSStates(rawStates);
 }
 
 /**

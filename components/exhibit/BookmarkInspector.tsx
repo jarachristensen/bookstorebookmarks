@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BookmarkWithDetails } from "@/lib/db/queries";
 import { parseDimensions } from "@/lib/utils/dimensions";
+import { parseTradePhotos } from "@/lib/utils/trade-photos";
 import { Button } from "@/components/ui/Button";
 import {
   RotateCw,
@@ -15,6 +16,7 @@ import {
   Layers,
   Sparkles,
   ZoomIn,
+  FileWarning,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { BookmarkZoomLightbox } from "./BookmarkZoomLightbox";
@@ -25,6 +27,8 @@ export interface BookmarkInspectorProps {
   onOpenDossier?: () => void;
   tradeAction?: React.ReactNode;
   showBookstoreLink?: boolean;
+  /** Only true inside the Bookmark Bazaar; hides duplicate-only condition notes & photos everywhere else */
+  showTradeDetails?: boolean;
 }
 
 export function BookmarkInspector({
@@ -33,12 +37,17 @@ export function BookmarkInspector({
   onOpenDossier,
   tradeAction,
   showBookstoreLink = true,
+  showTradeDetails = false,
 }: BookmarkInspectorProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [isZoomLightboxOpen, setIsZoomLightboxOpen] = useState(false);
+  const [zoomedTradePhoto, setZoomedTradePhoto] = useState<string | null>(null);
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null);
   const store = bookmark.bookstore;
   const parsedDim = parseDimensions(bookmark.dimensions);
+  const tradePhotos = showTradeDetails ? parseTradePhotos(bookmark.tradePhotos) : [];
+  const tradeCondition = showTradeDetails ? bookmark.tradeCondition?.trim() || "" : "";
+  const hasBazaarDetails = showTradeDetails && (Boolean(tradeCondition) || tradePhotos.length > 0);
 
   const currentImageUrl =
     isFlipped && bookmark.backImageUrl
@@ -63,6 +72,54 @@ export function BookmarkInspector({
         : naturalAspect && naturalAspect < 1
         ? naturalAspect
         : 1 / 3.1);
+
+  const renderBazaarDuplicateSection = () => {
+    if (!hasBazaarDetails) return null;
+    return (
+      <div
+        data-testid="bazaar-duplicate-details"
+        className="bg-amber-50/80 p-4 rounded-xl border border-amber-200 shadow-2xs space-y-3 text-left"
+      >
+        <h4 className="font-mono text-[11px] font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+          <FileWarning className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+          <span>Duplicate Copy Condition(s)</span>
+        </h4>
+
+        {tradeCondition && (
+          <p className="font-serif text-xs text-stone-800 whitespace-pre-wrap leading-relaxed">
+            {tradeCondition}
+          </p>
+        )}
+
+        {tradePhotos.length > 0 && (
+          <div className="space-y-1.5 pt-1">
+            <span className="block font-mono text-[10px] text-amber-800 uppercase">
+              Extra Duplicate Photos ({tradePhotos.length}) — click to zoom
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {tradePhotos.map((url, idx) => (
+                <button
+                  key={`${url}-${idx}`}
+                  type="button"
+                  onClick={() => setZoomedTradePhoto(url)}
+                  className="relative w-16 h-20 rounded-lg overflow-hidden bg-white border border-amber-200 hover:border-[#2563EB] shadow-2xs transition-all cursor-pointer group"
+                  title="Inspect duplicate photo fullscreen"
+                >
+                  <Image
+                    src={url}
+                    alt={`${bookmark.title} duplicate detail ${idx + 1}`}
+                    fill
+                    unoptimized
+                    className="object-contain p-0.5 group-hover:scale-105 transition-transform"
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="relative w-full max-w-5xl bg-[#FAF8F5] border border-[#E8E2D5] rounded-2xl shadow-2xl overflow-hidden p-4 sm:p-8 lg:p-10">
@@ -312,6 +369,8 @@ export function BookmarkInspector({
                 </div>
               </div>
 
+              {renderBazaarDuplicateSection()}
+
               {/* Actions: Trade Action & Bookstore Link */}
               {(tradeAction || (store && showBookstoreLink)) && (
                 <div className="pt-1 space-y-2">
@@ -533,6 +592,8 @@ export function BookmarkInspector({
               )}
             </div>
 
+            {renderBazaarDuplicateSection()}
+
             {/* Actions: Trade Action & Bookstore Link */}
             {(tradeAction || (store && showBookstoreLink)) && (
               <div className="pt-1 sm:pt-2 space-y-2">
@@ -563,18 +624,25 @@ export function BookmarkInspector({
 
       {/* Fullscreen Pan & Zoom Lightbox */}
       <BookmarkZoomLightbox
-        isOpen={isZoomLightboxOpen}
-        onClose={() => setIsZoomLightboxOpen(false)}
-        imageUrl={currentImageUrl}
-        alt={currentAlt}
-        title={bookmark.title}
-        subtitle={store ? `${store.name} · ${store.city}, ${store.country}` : undefined}
-        notes={bookmark.acquisitionNotes}
-        flipSide={{
-          current: isFlipped ? "back" : "front",
-          onToggle: () => setIsFlipped(!isFlipped),
-          hasBack: !!bookmark.backImageUrl,
+        isOpen={isZoomLightboxOpen || Boolean(zoomedTradePhoto)}
+        onClose={() => {
+          setIsZoomLightboxOpen(false);
+          setZoomedTradePhoto(null);
         }}
+        imageUrl={zoomedTradePhoto || currentImageUrl}
+        alt={zoomedTradePhoto ? `${bookmark.title} — Duplicate Condition Photo` : currentAlt}
+        title={zoomedTradePhoto ? `${bookmark.title} (Duplicate Photo)` : bookmark.title}
+        subtitle={store ? `${store.name} · ${store.city}, ${store.country}` : undefined}
+        notes={zoomedTradePhoto ? tradeCondition || undefined : bookmark.acquisitionNotes}
+        flipSide={
+          zoomedTradePhoto
+            ? undefined
+            : {
+                current: isFlipped ? "back" : "front",
+                onToggle: () => setIsFlipped(!isFlipped),
+                hasBack: !!bookmark.backImageUrl,
+              }
+        }
       />
     </div>
   );

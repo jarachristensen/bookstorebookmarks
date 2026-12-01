@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ensureDb } from "./queries";
+import { serializeTradePhotos } from "@/lib/utils/trade-photos";
 
 export interface FullBookmarkInput {
   bookmark: {
@@ -33,6 +34,8 @@ export interface FullBookmarkInput {
     isFeatured?: boolean;
     isBooksellerTicket?: boolean;
     tradeQuantity?: number;
+    tradeCondition?: string | null;
+    tradePhotos?: string[] | string | null;
     displayOrder?: number;
     accentColor?: string | null;
   };
@@ -417,6 +420,20 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
   const bookmarkId = data.bookmark.id || generateSlug(`${data.bookmark.title}-${Date.now().toString().slice(-4)}`);
   const accessionNo = data.bookmark.accessionNo || `BM-${Date.now().toString().slice(-6)}`;
 
+  const existingBookmark = await db.query.bookmarks.findFirst({
+    where: eq(bookmarks.id, bookmarkId),
+  });
+
+  const resolvedTradeCondition =
+    data.bookmark.tradeCondition !== undefined
+      ? (data.bookmark.tradeCondition?.trim() || null)
+      : (existingBookmark?.tradeCondition ?? null);
+
+  const resolvedTradePhotos =
+    data.bookmark.tradePhotos !== undefined
+      ? serializeTradePhotos(data.bookmark.tradePhotos)
+      : (existingBookmark?.tradePhotos ?? null);
+
   const bookmarkValues = {
     id: bookmarkId,
     bookstoreId: bookstoreId,
@@ -433,6 +450,8 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     isFeatured: Boolean(data.bookmark.isFeatured),
     isBooksellerTicket: Boolean(data.bookmark.isBooksellerTicket),
     tradeQuantity: data.bookmark.tradeQuantity !== undefined ? Number(data.bookmark.tradeQuantity) : 0,
+    tradeCondition: resolvedTradeCondition,
+    tradePhotos: resolvedTradePhotos,
     displayOrder: Number(data.bookmark.displayOrder) || 0,
     accentColor: data.bookmark.accentColor || "#881337",
     createdAt: now,
@@ -607,6 +626,42 @@ export async function toggleBookmarkFeatured(bookmarkId: string, isFeatured: boo
   return true;
 }
 
+/**
+ * Partially update Bazaar-specific duplicate copy details (condition notes, extra photos, or trade quantity)
+ * on an existing bookmark without touching the rest of the archival record.
+ */
+export async function updateBookmarkTradeDetails(
+  bookmarkId: string,
+  data: {
+    tradeCondition?: string | null;
+    tradePhotos?: string[] | string | null;
+    tradeQuantity?: number;
+  }
+): Promise<boolean> {
+  await ensureDb();
+  const existing = await db.query.bookmarks.findFirst({
+    where: eq(bookmarks.id, bookmarkId),
+  });
+  if (!existing) return false;
+
+  const updateData: Record<string, any> = {
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (data.tradeCondition !== undefined) {
+    updateData.tradeCondition = data.tradeCondition?.trim() || null;
+  }
+  if (data.tradePhotos !== undefined) {
+    updateData.tradePhotos = serializeTradePhotos(data.tradePhotos);
+  }
+  if (data.tradeQuantity !== undefined && Number.isFinite(Number(data.tradeQuantity))) {
+    updateData.tradeQuantity = Math.max(0, Number(data.tradeQuantity));
+  }
+
+  await db.update(bookmarks).set(updateData).where(eq(bookmarks.id, bookmarkId));
+  return true;
+}
+
 export interface CreateTradeProposalInput {
   collectorName: string;
   collectorEmail: string;
@@ -617,9 +672,12 @@ export interface CreateTradeProposalInput {
   requestedBookmarksSnapshot?: Array<{
     id: string;
     title: string;
-    accessionNo: string;
+    accessionNo?: string;
     bookstoreName?: string;
+    category?: string;
     frontImageUrl?: string;
+    quantity?: number;
+    type?: string;
   }>;
 }
 
@@ -952,7 +1010,12 @@ export async function bulkCreateNonBookstoreBookmarks(
  */
 export async function updateNonBookstoreBookmark(
   id: string,
-  data: Partial<Omit<NewNonBookstoreBookmark, "tags"> & { tags?: string[] | string | null }>
+  data: Partial<
+    Omit<NewNonBookstoreBookmark, "tags" | "tradePhotos"> & {
+      tags?: string[] | string | null;
+      tradePhotos?: string[] | string | null;
+    }
+  >
 ): Promise<boolean> {
   await ensureDb();
   const now = new Date().toISOString();
@@ -964,6 +1027,14 @@ export async function updateNonBookstoreBookmark(
 
   if (data.tags !== undefined) {
     updateData.tags = normalizeTags(data.tags, data.category);
+  }
+
+  if (data.tradeCondition !== undefined) {
+    updateData.tradeCondition = data.tradeCondition?.trim() || null;
+  }
+
+  if (data.tradePhotos !== undefined) {
+    updateData.tradePhotos = serializeTradePhotos(data.tradePhotos);
   }
 
   delete updateData.id;

@@ -660,6 +660,8 @@ export function AdminTableClient({
         frontImageUrl: newOtherFrontImage.trim(),
         backImageUrl: newOtherBackImage.trim() || null,
         tradeQuantity: Number(newOtherQuantity) || 1,
+        tradeCondition: null,
+        tradePhotos: null,
         dimensions: '2" × 7"',
         material: "Printed Cardstock",
         condition: "Collectible",
@@ -1753,12 +1755,18 @@ export function AdminTableClient({
                   category?: string;
                   accessionNo?: string;
                   frontImageUrl?: string;
+                  quantity?: number;
                   type?: string;
                 }> = [];
 
                 try {
                   snapshot = JSON.parse(proposal.requestedBookmarksSnapshot);
                 } catch {}
+
+                const totalRequestedCopies = snapshot.reduce(
+                  (sum, item) => sum + Math.max(1, Number(item.quantity) || 1),
+                  0
+                );
 
                 return (
                   <div
@@ -1879,12 +1887,17 @@ export function AdminTableClient({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4">
                       {/* Requested Bookmarks */}
                       <div className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] space-y-2.5">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="text-[10px] font-mono text-stone-500 uppercase tracking-wider font-bold">
-                            Requested Bookmarks ({snapshot.length})
+                            Requested Bookmarks ({totalRequestedCopies}{" "}
+                            {totalRequestedCopies === 1 ? "copy" : "copies"}
+                            {totalRequestedCopies !== snapshot.length
+                              ? ` across ${snapshot.length} ${snapshot.length === 1 ? "title" : "titles"}`
+                              : ""}
+                            )
                           </span>
                           <span className="text-[10px] text-stone-400 font-sans">
-                            (1 copy deducted on accept)
+                            (Requested quantities deducted on accept)
                           </span>
                         </div>
 
@@ -1896,11 +1909,17 @@ export function AdminTableClient({
                               liveBm?.tradeQuantity ??
                               liveOther?.tradeQuantity ??
                               0;
+                            const requestedQty = Math.max(1, Number(item.quantity) || 1);
+                            const exceedsStock = proposal.status === "pending" && requestedQty > currentQty;
 
                             return (
                               <div
                                 key={item.id}
-                                className="flex items-center gap-3 p-2 bg-white rounded-lg border border-[#E8E2D5] shadow-2xs"
+                                className={`flex items-center gap-3 p-2 bg-white rounded-lg border shadow-2xs ${
+                                  requestedQty > 1
+                                    ? "border-amber-300 ring-1 ring-amber-200/70"
+                                    : "border-[#E8E2D5]"
+                                }`}
                               >
                                 {item.frontImageUrl && (
                                   <div className="relative w-7 h-14 bg-stone-100 rounded overflow-hidden shrink-0 border border-stone-200">
@@ -1914,17 +1933,33 @@ export function AdminTableClient({
                                   </div>
                                 )}
                                 <div className="flex-1 min-w-0">
-                                  <div className="font-serif font-bold text-xs text-stone-900 truncate">
-                                    {item.title}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="font-serif font-bold text-xs text-stone-900 truncate">
+                                      {item.title}
+                                    </div>
+                                    <span
+                                      className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                                        requestedQty > 1
+                                          ? "bg-amber-100 text-amber-900 border-amber-300"
+                                          : "bg-stone-100 text-stone-700 border-stone-200"
+                                      }`}
+                                    >
+                                      ×{requestedQty} {requestedQty === 1 ? "copy" : "copies"}
+                                    </span>
                                   </div>
                                   <div className="text-[11px] font-serif text-[#2563EB] truncate">
                                     {item.bookstoreName || item.category || "Ephemera"}
                                   </div>
-                                  <div className="flex items-center gap-2 mt-0.5">
+                                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                     <span className="font-mono text-[10px] text-stone-600 font-semibold">
                                       Live Stock: {currentQty}{" "}
                                       {currentQty === 1 ? "copy" : "copies"}
                                     </span>
+                                    {exceedsStock && (
+                                      <span className="font-mono text-[10px] font-bold text-rose-600">
+                                        · Exceeds live stock!
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>

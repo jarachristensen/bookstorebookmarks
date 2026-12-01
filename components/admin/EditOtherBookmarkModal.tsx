@@ -13,10 +13,13 @@ import {
   Trash2,
   Sparkles,
   Edit,
+  Camera,
+  FileWarning,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { NonBookstoreBookmark } from "@/db/schema";
 import { compressImageIfNeeded } from "@/lib/utils/image-compressor";
+import { parseTradePhotos } from "@/lib/utils/trade-photos";
 
 export interface EditOtherBookmarkModalProps {
   isOpen: boolean;
@@ -41,9 +44,12 @@ export function EditOtherBookmarkModal({
   const [frontImageUrl, setFrontImageUrl] = useState("");
   const [backImageUrl, setBackImageUrl] = useState("");
   const [notes, setNotes] = useState("");
+  const [tradeCondition, setTradeCondition] = useState("");
+  const [tradePhotos, setTradePhotos] = useState<string[]>([]);
 
   const [frontUploading, setFrontUploading] = useState(false);
   const [backUploading, setBackUploading] = useState(false);
+  const [tradePhotosUploading, setTradePhotosUploading] = useState(false);
   const [newTagInput, setNewTagInput] = useState("");
   const [isCreatingTag, setIsCreatingTag] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -52,6 +58,7 @@ export function EditOtherBookmarkModal({
 
   const frontFileInputRef = useRef<HTMLInputElement>(null);
   const backFileInputRef = useRef<HTMLInputElement>(null);
+  const tradePhotosInputRef = useRef<HTMLInputElement>(null);
 
   // Sync state when bookmark prop changes or modal opens
   useEffect(() => {
@@ -72,6 +79,8 @@ export function EditOtherBookmarkModal({
       setFrontImageUrl(bookmark.frontImageUrl || "");
       setBackImageUrl(bookmark.backImageUrl || "");
       setNotes(bookmark.notes || "");
+      setTradeCondition(bookmark.tradeCondition || "");
+      setTradePhotos(parseTradePhotos(bookmark.tradePhotos));
       setError("");
       setIsTagDropdownOpen(false);
     }
@@ -191,6 +200,8 @@ export function EditOtherBookmarkModal({
         material: bookmark.material || "Printed Cardstock",
         condition: bookmark.condition || "Collectible",
         notes: notes.trim() || null,
+        tradeCondition: tradeCondition.trim() || null,
+        tradePhotos: tradePhotos,
       };
 
       const res = await fetch(`/api/other-bookmarks/${bookmark.id}`, {
@@ -216,6 +227,8 @@ export function EditOtherBookmarkModal({
         material: payload.material,
         condition: payload.condition,
         notes: payload.notes,
+        tradeCondition: payload.tradeCondition,
+        tradePhotos: tradePhotos.length > 0 ? JSON.stringify(tradePhotos) : null,
         updatedAt: new Date().toISOString(),
       };
 
@@ -547,6 +560,107 @@ export function EditOtherBookmarkModal({
             />
           </div>
 
+          {/* Duplicate Condition(s) & Extra Photos */}
+          <div className="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-3 shadow-2xs">
+            <label className="block text-xs font-serif font-bold text-amber-950 flex items-center gap-1.5">
+              <FileWarning className="w-3.5 h-3.5 text-amber-600" />
+              <span>Duplicate Condition(s) &amp; Extra Photos (Bazaar Details)</span>
+            </label>
+            <textarea
+              rows={3}
+              value={tradeCondition}
+              onChange={(e) => setTradeCondition(e.target.value)}
+              placeholder="e.g. Copy 1 has slight corner wear; Copy 2 has minor light toning on back..."
+              className="w-full p-3 text-xs bg-white border border-amber-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500 font-serif leading-relaxed"
+            />
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-serif font-semibold text-stone-800">
+                  Extra Duplicate Photos ({tradePhotos.length})
+                </span>
+                <input
+                  ref={tradePhotosInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = e.target.files;
+                    if (!files || files.length === 0) return;
+                    setTradePhotosUploading(true);
+                    setError("");
+                    try {
+                      const uploaded: string[] = [];
+                      for (const file of Array.from(files)) {
+                        const url = await uploadImageFile(file);
+                        if (url) uploaded.push(url);
+                      }
+                      if (uploaded.length > 0) {
+                        setTradePhotos((prev) => [...prev, ...uploaded]);
+                      }
+                    } catch (err: any) {
+                      setError(err.message || "Failed to upload duplicate photo");
+                    } finally {
+                      setTradePhotosUploading(false);
+                      if (tradePhotosInputRef.current) tradePhotosInputRef.current.value = "";
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={tradePhotosUploading}
+                  onClick={() => tradePhotosInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-serif font-semibold text-amber-900 hover:bg-amber-50 cursor-pointer disabled:opacity-50"
+                >
+                  {tradePhotosUploading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                      <span>Uploading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Add Photos</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {tradePhotos.length > 0 ? (
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {tradePhotos.map((url, idx) => (
+                    <div
+                      key={`${url}-${idx}`}
+                      className="relative aspect-[3/4] rounded-lg overflow-hidden bg-white border border-amber-200"
+                    >
+                      <Image
+                        src={url}
+                        alt={`Duplicate photo ${idx + 1}`}
+                        fill
+                        unoptimized
+                        className="object-contain p-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setTradePhotos((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label={`Remove duplicate photo ${idx + 1}`}
+                        className="absolute top-1 right-1 p-1 rounded-full bg-stone-900/80 text-white hover:bg-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-[11px] font-serif text-stone-500">
+                  <Camera className="w-3.5 h-3.5 text-stone-400" />
+                  <span>Optional extra photos showing condition issues or individual copies.</span>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Footer Actions */}
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E8E2D5]">
             <Button
@@ -561,7 +675,7 @@ export function EditOtherBookmarkModal({
             <Button
               type="submit"
               size="sm"
-              disabled={isSaving || frontUploading || backUploading}
+              disabled={isSaving || frontUploading || backUploading || tradePhotosUploading}
               className="bg-purple-600 hover:bg-purple-700 text-white font-serif font-bold flex items-center gap-2"
             >
               {isSaving ? (
