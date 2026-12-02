@@ -9,7 +9,9 @@ import { eq } from "drizzle-orm";
 import {
   saveBookstoreDossier,
   updateBookstoreNewsEntry,
+  syncAllCurrentYearBookstores,
 } from "@/lib/db/mutations";
+import { getAllBookstoreNews } from "@/lib/db/queries";
 
 describe("Bookstore News API (/api/news)", () => {
   beforeEach(async () => {
@@ -237,6 +239,53 @@ describe("Bookstore News API (/api/news)", () => {
       await db.delete(bookstores).where(eq(bookstores.id, birthStoreId));
       await db.delete(bookstores).where(eq(bookstores.id, obitStoreId));
       await db.delete(bookstores).where(eq(bookstores.id, historicStoreId));
+    }
+  });
+
+  it("syncs pre-existing current-year bookstores automatically and never resurrects deleted auto-synced notices", async () => {
+    vi.spyOn(authModule, "getAdminSession").mockResolvedValue(true);
+    const currentYear = new Date().getFullYear();
+    const preexistingId = `test-preexisting-obit-${Date.now()}`;
+
+    try {
+      // Insert a bookstore directly into DB (simulating an existing store before deploy, even with stale isStillOperating=true)
+      await db.insert(bookstores).values({
+        id: preexistingId,
+        name: "Preexisting Closing Shop",
+        city: "Chicago",
+        stateProvince: "Illinois",
+        country: "United States",
+        yearOpened: 1990,
+        yearClosed: currentYear,
+        isStillOperating: true,
+        historicalBlurb: "Closed after decades in Chicago.",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      const syncResult = await syncAllCurrentYearBookstores(currentYear);
+      expect(syncResult.syncedObituaries).toBeGreaterThanOrEqual(1);
+
+      const visibleBefore = await getAllBookstoreNews();
+      const matched = visibleBefore.find((n) => n.bookstoreId === preexistingId);
+      expect(matched).toBeDefined();
+      expect(matched?.entryType).toBe("obituary");
+
+      // Delete the auto-synced entry via API -> should soft-hide and NOT reappear on next sync
+      const delRes = await DELETE(
+        new NextRequest(`http://localhost:3000/api/news/${matched!.id}`, {
+          method: "DELETE",
+        }),
+        { params: { id: matched!.id } }
+      );
+      expect(delRes.status).toBe(200);
+
+      await syncAllCurrentYearBookstores(currentYear);
+      const visibleAfter = await getAllBookstoreNews();
+      expect(visibleAfter.some((n) => n.bookstoreId === preexistingId)).toBe(false);
+    } finally {
+      await db.delete(bookstoreNews).where(eq(bookstoreNews.bookstoreId, preexistingId));
+      await db.delete(bookstores).where(eq(bookstores.id, preexistingId));
     }
   });
 });

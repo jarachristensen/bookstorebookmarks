@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { getBookstoreById } from "@/lib/db/queries";
 import { saveBookstoreDossier, deleteBookstore } from "@/lib/db/mutations";
@@ -33,6 +34,9 @@ export async function PUT(
     const body = await req.json();
     body.bookstore.id = params.id;
     const slug = await saveBookstoreDossier(body);
+    try {
+      revalidatePath("/news");
+    } catch {}
     return NextResponse.json({ success: true, slug });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

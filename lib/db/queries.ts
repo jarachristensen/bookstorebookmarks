@@ -532,10 +532,11 @@ export async function getAllContactMessages(): Promise<ContactMessage[]> {
  */
 export async function getAllBookstoreNews(): Promise<BookstoreNewsEntry[]> {
   await ensureDb();
-  return db
+  const rows = await db
     .select()
     .from(bookstoreNews)
     .orderBy(desc(bookstoreNews.year), desc(bookstoreNews.createdAt));
+  return rows.filter((row) => !row.isHidden);
 }
 
 /**

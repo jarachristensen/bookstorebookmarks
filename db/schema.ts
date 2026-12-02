@@ -188,6 +188,7 @@ export const bookstoreNews = sqliteTable("bookstore_news", {
   sourceUrl: text("source_url"),
   imageUrl: text("image_url"),
   bookstoreId: text("bookstore_id"), // optional link to an existing bookstore in the archive
+  isHidden: integer("is_hidden", { mode: "boolean" }).notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

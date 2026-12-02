@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { getAllBookstoreNews, getAllBookstores } from "@/lib/db/queries";
+import { syncAllCurrentYearBookstores } from "@/lib/db/mutations";
 import { getAdminSession } from "@/lib/auth";
 import { BookstoreNewsClient } from "@/components/news/BookstoreNewsClient";
 
@@ -12,6 +13,13 @@ export const metadata = {
 };
 
 export default async function BookstoreNewsPage() {
+  // Automatically ensure any bookstore in the DB with current-year opening or closing year is synced
+  try {
+    await syncAllCurrentYearBookstores();
+  } catch (err) {
+    console.warn("Bookstore news auto-sync notice:", err);
+  }
+
   const [entries, bookstores, isAdmin] = await Promise.all([
     getAllBookstoreNews(),
     getAllBookstores(),

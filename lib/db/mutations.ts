@@ -1296,6 +1296,20 @@ export async function updateBookstoreNewsEntry(
 
 export async function deleteBookstoreNewsEntry(id: string): Promise<boolean> {
   await ensureDb();
+  const existing = await db.query.bookstoreNews.findFirst({
+    where: eq(bookstoreNews.id, id),
+  });
+  if (!existing) return true;
+
+  // For bookstore-linked entries, soft-hide so auto-sync never resurrects a deliberately deleted notice
+  if (existing.bookstoreId) {
+    await db
+      .update(bookstoreNews)
+      .set({ isHidden: true, updatedAt: new Date().toISOString() })
+      .where(eq(bookstoreNews.id, id));
+    return true;
+  }
+
   await db.delete(bookstoreNews).where(eq(bookstoreNews.id, id));
   return true;
 }
@@ -1303,7 +1317,7 @@ export async function deleteBookstoreNewsEntry(id: string): Promise<boolean> {
 /**
  * Automatically creates a Bookstore News entry (Birth or Obituary) when a bookstore
  * is saved with an opening year or closing year matching the current year.
- * Never duplicates or overwrites an existing news entry for the same bookstore/type/year.
+ * Never duplicates or overwrites an existing (or curator-dismissed) news entry for the same bookstore/type/year.
  */
 export async function syncBookstoreToCurrentYearNews(
   store: {
@@ -1323,7 +1337,6 @@ export async function syncBookstoreToCurrentYearNews(
 
   const shouldCreateBirth = Number(store.yearOpened) === currentYear;
   const shouldCreateObituary =
-    !store.isStillOperating &&
     store.yearClosed !== null &&
     store.yearClosed !== undefined &&
     Number(store.yearClosed) === currentYear;
@@ -1424,5 +1437,50 @@ export async function syncBookstoreToCurrentYearNews(
   }
 
   return { createdBirth, createdObituary };
+}
+
+/**
+ * Scans all bookstores in the database and ensures any store whose opening year
+ * or closing year matches `currentYear` is registered in `bookstore_news`
+ * (idempotent — skips stores that already have a visible or hidden entry).
+ */
+export async function syncAllCurrentYearBookstores(
+  currentYear: number = new Date().getFullYear()
+): Promise<{ syncedBirths: number; syncedObituaries: number }> {
+  await ensureDb();
+  const allStores = await db.select().from(bookstores);
+
+  let syncedBirths = 0;
+  let syncedObituaries = 0;
+
+  for (const store of allStores) {
+    const matchesBirth = Number(store.yearOpened) === currentYear;
+    const matchesObituary =
+      store.yearClosed !== null &&
+      store.yearClosed !== undefined &&
+      Number(store.yearClosed) === currentYear;
+
+    if (!matchesBirth && !matchesObituary) continue;
+
+    const result = await syncBookstoreToCurrentYearNews(
+      {
+        id: store.id,
+        name: store.name,
+        city: store.city,
+        stateProvince: store.stateProvince,
+        country: store.country,
+        yearOpened: store.yearOpened,
+        yearClosed: store.yearClosed,
+        isStillOperating: store.isStillOperating,
+        historicalBlurb: store.historicalBlurb,
+      },
+      currentYear
+    );
+
+    if (result.createdBirth) syncedBirths++;
+    if (result.createdObituary) syncedObituaries++;
+  }
+
+  return { syncedBirths, syncedObituaries };
 }
 

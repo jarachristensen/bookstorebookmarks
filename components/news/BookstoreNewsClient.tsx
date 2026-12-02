@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Header } from "@/components/ui/Header";
@@ -42,6 +42,9 @@ export function BookstoreNewsClient({
   currentYear = new Date().getFullYear(),
 }: BookstoreNewsClientProps) {
   const [entries, setEntries] = useState<BookstoreNewsEntry[]>(initialEntries);
+  useEffect(() => {
+    setEntries(initialEntries);
+  }, [initialEntries]);
   const [selectedYear, setSelectedYear] = useState<number | "all">(currentYear);
   const [viewFilter, setViewFilter] = useState<"both" | "birth" | "obituary">("both");
   const [searchQuery, setSearchQuery] = useState("");

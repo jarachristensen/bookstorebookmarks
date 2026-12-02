@@ -286,8 +286,13 @@ export async function initDb() {
       source_url TEXT,
       image_url TEXT,
       bookstore_id TEXT,
+      is_hidden INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
   `);
+
+  try {
+    await client.execute(`ALTER TABLE bookstore_news ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0;`);
+  } catch (_) {}
 }

@@ -1250,13 +1250,19 @@ export function BookmarkForm({
               autoComplete="off"
               placeholder="e.g. 2007"
               value={formData.bookstore.yearClosed || ""}
-              onChange={(e) =>
+              disabled={formData.bookstore.isStillOperating}
+              onChange={(e) => {
+                const val = e.target.value;
                 setFormData({
                   ...formData,
-                  bookstore: { ...formData.bookstore, yearClosed: e.target.value },
-                })
-              }
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-mono"
+                  bookstore: {
+                    ...formData.bookstore,
+                    yearClosed: val,
+                    isStillOperating: val.trim() ? false : formData.bookstore.isStillOperating,
+                  },
+                });
+              }}
+              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-mono disabled:opacity-50"
             />
           </div>
 
@@ -1269,7 +1275,11 @@ export function BookmarkForm({
               onChange={(e) =>
                 setFormData({
                   ...formData,
-                  bookstore: { ...formData.bookstore, isStillOperating: e.target.checked },
+                  bookstore: {
+                    ...formData.bookstore,
+                    isStillOperating: e.target.checked,
+                    yearClosed: e.target.checked ? "" : formData.bookstore.yearClosed,
+                  },
                 })
               }
               className="w-4 h-4 rounded text-[#10B981] border-[#E8E2D5] focus:ring-[#10B981]/30 cursor-pointer"

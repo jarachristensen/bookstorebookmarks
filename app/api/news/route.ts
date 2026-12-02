@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { getAllBookstoreNews, getBookstoreNewsById } from "@/lib/db/queries";
-import { createBookstoreNewsEntry } from "@/lib/db/mutations";
+import {
+  createBookstoreNewsEntry,
+  syncAllCurrentYearBookstores,
+} from "@/lib/db/mutations";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    try {
+      await syncAllCurrentYearBookstores();
+    } catch {}
     const entries = await getAllBookstoreNews();
     return NextResponse.json(entries);
   } catch (err: any) {
@@ -66,6 +73,9 @@ export async function POST(req: NextRequest) {
     });
 
     const entry = await getBookstoreNewsById(id);
+    try {
+      revalidatePath("/news");
+    } catch {}
     return NextResponse.json({ success: true, id, entry }, { status: 201 });
   } catch (err: any) {
     console.error("Create bookstore news error:", err);

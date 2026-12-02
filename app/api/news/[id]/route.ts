@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { getBookstoreNewsById } from "@/lib/db/queries";
 import {
@@ -24,6 +25,9 @@ export async function PATCH(
       return NextResponse.json({ error: "News entry not found" }, { status: 404 });
     }
     const entry = await getBookstoreNewsById(params.id);
+    try {
+      revalidatePath("/news");
+    } catch {}
     return NextResponse.json({ success: true, entry });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -41,6 +45,9 @@ export async function DELETE(
 
   try {
     await deleteBookstoreNewsEntry(params.id);
+    try {
+      revalidatePath("/news");
+    } catch {}
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
