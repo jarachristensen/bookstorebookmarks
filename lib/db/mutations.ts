@@ -248,12 +248,13 @@ export async function bulkUpdateNonBookstoreBookmarks(
 
 
 /**
- * Synchronize secondary/branch locations as independent bookstore entries linked to the flagship.
+ * Synchronize secondary/branch locations as bookstore entries linked to the flagship.
  */
 export async function syncBranchBookstores(
   flagshipId: string,
   bookstoreData: {
     name: string;
+    storeType?: StoreType | string | null;
     city?: string | null;
     stateProvince?: string | null;
     country?: string | null;
@@ -265,6 +266,16 @@ export async function syncBranchBookstores(
   },
   now: string
 ) {
+  const inheritedStoreType = normalizeStoreType(bookstoreData.storeType);
+
+  // If the flagship is marked as a National Chain, ensure all existing linked branches are also marked as National Chain
+  if (inheritedStoreType === "chain") {
+    await db
+      .update(bookstores)
+      .set({ storeType: "chain", updatedAt: now })
+      .where(eq(bookstores.flagshipId, flagshipId));
+  }
+
   if (!bookstoreData.isFlagship || !Array.isArray(bookstoreData.locations)) {
     return;
   }
@@ -294,10 +305,16 @@ export async function syncBranchBookstores(
 
     validBranchIds.add(branchId);
 
+    const branchCity =
+      inheritedStoreType === "chain"
+        ? (loc.city || bookstoreData.city || "").trim()
+        : (loc.city || bookstoreData.city || "Unknown City").trim();
+
     const branchValues = {
       id: branchId,
       name: `${bookstoreData.name}${loc.label ? ` (${loc.label})` : ""}`,
-      city: loc.city || bookstoreData.city || "Unknown City",
+      storeType: inheritedStoreType,
+      city: branchCity,
       stateProvince: loc.stateProvince || bookstoreData.stateProvince || null,
       country: loc.country || bookstoreData.country || "United States",
       streetAddress: loc.streetAddress || null,
@@ -316,6 +333,7 @@ export async function syncBranchBookstores(
     await db.insert(bookstores).values(branchValues).onConflictDoUpdate({
       target: bookstores.id,
       set: {
+        storeType: branchValues.storeType,
         city: branchValues.city,
         stateProvince: branchValues.stateProvince,
         country: branchValues.country,
@@ -370,9 +388,23 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     where: eq(bookstores.id, bookstoreId),
   });
 
-  const resolvedStoreType = normalizeStoreType(
+  const resolvedFlagshipId =
+    data.bookstore.flagshipId !== undefined
+      ? (data.bookstore.flagshipId || null)
+      : (existingStore?.flagshipId ?? null);
+
+  let resolvedStoreType = normalizeStoreType(
     data.bookstore.storeType ?? existingStore?.storeType
   );
+  // If linked to a parent flagship marked as a National Chain, automatically inherit National Chain
+  if (resolvedFlagshipId && resolvedStoreType !== "chain") {
+    const parentFlagship = await db.query.bookstores.findFirst({
+      where: eq(bookstores.id, resolvedFlagshipId),
+    });
+    if (parentFlagship && normalizeStoreType(parentFlagship.storeType) === "chain") {
+      resolvedStoreType = "chain";
+    }
+  }
   const rawCity =
     data.bookstore.city !== undefined
       ? data.bookstore.city.trim()
@@ -444,9 +476,13 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     },
   });
 
-  // Sync secondary/branch locations as independent bookstore entries if flagship (not for online-only stores)
+  // Sync secondary/branch locations and propagate National Chain status to linked branches
   if (resolvedStoreType !== "online") {
-    await syncBranchBookstores(bookstoreId, data.bookstore, now);
+    await syncBranchBookstores(
+      bookstoreId,
+      { ...data.bookstore, storeType: resolvedStoreType },
+      now
+    );
   }
 
   // 2. Prepare Bookmark ID & Data
@@ -562,9 +598,23 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
     where: eq(bookstores.id, bookstoreId),
   });
 
-  const resolvedStoreType = normalizeStoreType(
+  const resolvedFlagshipId =
+    data.bookstore.flagshipId !== undefined
+      ? (data.bookstore.flagshipId || null)
+      : (existingStore?.flagshipId ?? null);
+
+  let resolvedStoreType = normalizeStoreType(
     data.bookstore.storeType ?? existingStore?.storeType
   );
+  // If linked to a parent flagship marked as a National Chain, automatically inherit National Chain
+  if (resolvedFlagshipId && resolvedStoreType !== "chain") {
+    const parentFlagship = await db.query.bookstores.findFirst({
+      where: eq(bookstores.id, resolvedFlagshipId),
+    });
+    if (parentFlagship && normalizeStoreType(parentFlagship.storeType) === "chain") {
+      resolvedStoreType = "chain";
+    }
+  }
   const rawCity =
     data.bookstore.city !== undefined
       ? data.bookstore.city.trim()
@@ -636,9 +686,13 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
     },
   });
 
-  // Sync secondary/branch locations as independent bookstore entries if flagship (not for online-only stores)
+  // Sync secondary/branch locations and propagate National Chain status to linked branches
   if (resolvedStoreType !== "online") {
-    await syncBranchBookstores(bookstoreId, data.bookstore, now);
+    await syncBranchBookstores(
+      bookstoreId,
+      { ...data.bookstore, storeType: resolvedStoreType },
+      now
+    );
   }
 
   // Upsert archival media

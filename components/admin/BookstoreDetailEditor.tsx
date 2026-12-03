@@ -46,6 +46,7 @@ export function BookstoreDetailEditor({
   const searchParams = useSearchParams();
   const paramFlagshipId = searchParams?.get("flagshipId") || "";
   const paramChainName = searchParams?.get("chainName") || "";
+  const paramStoreType = searchParams?.get("storeType") || "";
 
   const [allStores, setAllStores] = useState<BookstoreWithDetails[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,10 +59,18 @@ export function BookstoreDetailEditor({
       .then((data) => {
         if (Array.isArray(data)) {
           setAllStores(data);
+          // If creating a branch linked to a National Chain flagship, automatically inherit National Chain
+          const linkedFlagshipId = initialData?.flagshipId || paramFlagshipId;
+          if (!isEditing && linkedFlagshipId) {
+            const parent = data.find((s: BookstoreWithDetails) => s.id === linkedFlagshipId);
+            if (parent && normalizeStoreType(parent.storeType) === "chain") {
+              setFormData((prev) => ({ ...prev, storeType: "chain" }));
+            }
+          }
         }
       })
       .catch((err) => console.error("Error fetching bookstores list:", err));
-  }, []);
+  }, [initialData?.flagshipId, isEditing, paramFlagshipId]);
 
   // Parse locations or initialize with default
   const getInitialLocations = (): BookstoreLocation[] => {
@@ -119,7 +128,7 @@ export function BookstoreDetailEditor({
   const [formData, setFormData] = useState({
     id: initialData?.id || "",
     name: initialData?.name || "",
-    storeType: normalizeStoreType(initialData?.storeType) as StoreType,
+    storeType: normalizeStoreType(initialData?.storeType || paramStoreType) as StoreType,
     city: initialData?.city || "",
     stateProvince: initialData?.stateProvince || "",
     country: initialData?.country || "United States",
@@ -588,7 +597,7 @@ export function BookstoreDetailEditor({
           </div>
           {isEditing && formData.isFlagship && formData.id && (
             <Link
-              href={`/admin/bookstores/new?flagshipId=${formData.id}&chainName=${encodeURIComponent(formData.chainName || formData.name)}`}
+              href={`/admin/bookstores/new?flagshipId=${formData.id}&chainName=${encodeURIComponent(formData.chainName || formData.name)}&storeType=${formData.storeType}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 hover:bg-blue-100 text-xs font-serif font-bold transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -691,10 +700,13 @@ export function BookstoreDetailEditor({
                   onChange={(e) => {
                     const selId = e.target.value;
                     const parentStore = allStores.find((s) => s.id === selId);
+                    const inheritsChain =
+                      parentStore && normalizeStoreType(parentStore.storeType) === "chain";
                     setFormData({
                       ...formData,
                       flagshipId: selId,
                       isFlagship: false,
+                      storeType: inheritsChain ? "chain" : formData.storeType,
                       chainName: formData.chainName || parentStore?.chainName || parentStore?.name || "",
                       branchLabel:
                         formData.branchLabel && formData.branchLabel !== "1st Location (Flagship)"

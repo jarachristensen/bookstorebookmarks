@@ -394,4 +394,114 @@ describe("Database Persistence & Missing US States Exclusion", () => {
     const afterMissing = await getMissingUSStates();
     expect(afterMissing.missingCount).toBe(beforeMissing.missingCount);
   });
+
+  it("automatically propagates National Chain storeType to synced branches, newly linked branches, and existing branches", async () => {
+    const uniqueSuffix = Date.now();
+    const flagshipId = `test-chain-flagship-${uniqueSuffix}`;
+    const existingBranchId = `test-existing-branch-${uniqueSuffix}`;
+    const followupBranchId = `test-followup-branch-${uniqueSuffix}`;
+    const syncedLocBranchId = `test-synced-loc-branch-${uniqueSuffix}`;
+    createdStoreIds.push(flagshipId, existingBranchId, followupBranchId, syncedLocBranchId);
+
+    // 1. Start with an Independent flagship and an existing Independent branch linked to it
+    await saveBookstoreDossier({
+      bookstore: {
+        id: flagshipId,
+        name: "Test Borders Flagship",
+        storeType: "independent",
+        isFlagship: true,
+        city: "Ann Arbor",
+        stateProvince: "MI",
+        country: "United States",
+        yearOpened: 1971,
+        yearClosed: 2011,
+        isStillOperating: false,
+        historicalBlurb: "Original flagship.",
+      },
+    });
+
+    await saveBookstoreDossier({
+      bookstore: {
+        id: existingBranchId,
+        name: "Test Borders (Existing Branch)",
+        storeType: "independent",
+        isFlagship: false,
+        flagshipId,
+        branchLabel: "Existing Branch",
+        city: "Detroit",
+        stateProvince: "MI",
+        country: "United States",
+        yearOpened: 1985,
+        yearClosed: 2011,
+        isStillOperating: false,
+        historicalBlurb: "Existing branch before flagship was marked as National Chain.",
+      },
+    });
+
+    // 2. Mark the flagship as National Chain AND add a secondary branch location in `locations`
+    await saveBookstoreDossier({
+      bookstore: {
+        id: flagshipId,
+        name: "Test Borders Flagship",
+        storeType: "chain",
+        isFlagship: true,
+        city: "Ann Arbor",
+        stateProvince: "MI",
+        country: "United States",
+        yearOpened: 1971,
+        yearClosed: 2011,
+        isStillOperating: false,
+        historicalBlurb: "Original flagship, now marked National Chain.",
+        locations: [
+          {
+            id: "loc-1",
+            label: "1st Location (Flagship)",
+            streetAddress: "209 S State St",
+            city: "Ann Arbor",
+            stateProvince: "MI",
+            country: "United States",
+            isCurrent: false,
+          },
+          {
+            id: syncedLocBranchId,
+            label: "2nd Location Branch",
+            streetAddress: "300 Main St",
+            city: "Chicago",
+            stateProvince: "IL",
+            country: "United States",
+            isMovedFrom: false,
+            isCurrent: false,
+          },
+        ],
+      },
+    });
+
+    // Existing branch and synced location branch MUST both now be "chain"
+    const updatedExistingBranch = await getBookstoreById(existingBranchId);
+    expect(updatedExistingBranch?.storeType).toBe("chain");
+
+    const syncedBranch = await getBookstoreById(syncedLocBranchId);
+    expect(syncedBranch?.storeType).toBe("chain");
+
+    // 3. Create a brand-new follow-up branch linked to the National Chain flagship without specifying storeType
+    await saveBookstoreDossier({
+      bookstore: {
+        id: followupBranchId,
+        name: "Test Borders (Follow-up Branch)",
+        isFlagship: false,
+        flagshipId,
+        branchLabel: "Follow-up Branch",
+        city: "Seattle",
+        stateProvince: "WA",
+        country: "United States",
+        yearOpened: 1995,
+        yearClosed: 2011,
+        isStillOperating: false,
+        historicalBlurb: "Follow-up branch.",
+      },
+    });
+
+    const savedFollowup = await getBookstoreById(followupBranchId);
+    expect(savedFollowup?.storeType).toBe("chain");
+  });
 });

@@ -981,7 +981,7 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
 
           {isFlagship && (
             <Link
-              href={`/admin/bookstores/new?flagshipId=${initialData.id}&chainName=${encodeURIComponent(chainName || name)}`}
+              href={`/admin/bookstores/new?flagshipId=${initialData.id}&chainName=${encodeURIComponent(chainName || name)}&storeType=${storeType}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 hover:bg-blue-100 text-xs font-serif font-bold transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1063,8 +1063,12 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
               value={flagshipId}
               onChange={(e) => {
                 const nextId = e.target.value;
+                const parentStore = allStores.find((s) => s.id === nextId);
                 setFlagshipId(nextId);
                 setIsFlagship(!nextId);
+                if (parentStore && normalizeStoreType(parentStore.storeType) === "chain") {
+                  setStoreType("chain");
+                }
                 if (nextId) {
                   if (branchLabel === "1st Location (Flagship)" || branchLabel === "Flagship Location") {
                     setBranchLabel("Branch Location");
