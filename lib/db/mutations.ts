@@ -20,6 +20,7 @@ import {
 import { eq, and } from "drizzle-orm";
 import { ensureDb } from "./queries";
 import { serializeTradePhotos } from "@/lib/utils/trade-photos";
+import { normalizeStoreType, StoreType } from "@/lib/utils/store-type";
 
 export interface FullBookmarkInput {
   bookmark: {
@@ -46,9 +47,10 @@ export interface FullBookmarkInput {
   bookstore: {
     id?: string;
     name: string;
-    city: string;
+    storeType?: StoreType | string | null;
+    city?: string;
     stateProvince?: string | null;
-    country: string;
+    country?: string;
     streetAddress?: string | null;
     locations?: BookstoreLocation[] | null;
     timelineEvents?: CustomTimelineEvent[] | null;
@@ -83,9 +85,10 @@ export interface BookstoreDossierInput {
   bookstore: {
     id: string;
     name: string;
-    city: string;
+    storeType?: StoreType | string | null;
+    city?: string;
     stateProvince?: string | null;
-    country: string;
+    country?: string;
     streetAddress?: string | null;
     locations?: BookstoreLocation[] | null;
     timelineEvents?: CustomTimelineEvent[] | null;
@@ -367,16 +370,40 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     where: eq(bookstores.id, bookstoreId),
   });
 
+  const resolvedStoreType = normalizeStoreType(
+    data.bookstore.storeType ?? existingStore?.storeType
+  );
+  const rawCity =
+    data.bookstore.city !== undefined
+      ? data.bookstore.city.trim()
+      : (existingStore?.city || "").trim();
+  const resolvedCity =
+    resolvedStoreType === "online"
+      ? ""
+      : resolvedStoreType === "chain"
+        ? rawCity
+        : rawCity || "Unknown City";
+
   const bookstoreValues = {
     id: bookstoreId,
     name: data.bookstore.name || existingStore?.name || "Independent Bookstore",
-    city: data.bookstore.city || existingStore?.city || "Unknown City",
-    stateProvince: data.bookstore.stateProvince ?? existingStore?.stateProvince ?? null,
+    storeType: resolvedStoreType,
+    city: resolvedCity,
+    stateProvince:
+      resolvedStoreType === "online"
+        ? null
+        : (data.bookstore.stateProvince ?? existingStore?.stateProvince ?? null),
     country: data.bookstore.country || existingStore?.country || "United States",
-    streetAddress: data.bookstore.streetAddress ?? existingStore?.streetAddress ?? null,
-    locations: data.bookstore.locations !== undefined
-      ? (data.bookstore.locations ? JSON.stringify(data.bookstore.locations) : null)
-      : existingStore?.locations ?? null,
+    streetAddress:
+      resolvedStoreType === "online"
+        ? null
+        : (data.bookstore.streetAddress ?? existingStore?.streetAddress ?? null),
+    locations:
+      resolvedStoreType === "online"
+        ? null
+        : data.bookstore.locations !== undefined
+          ? (data.bookstore.locations ? JSON.stringify(data.bookstore.locations) : null)
+          : existingStore?.locations ?? null,
     timelineEvents: data.bookstore.timelineEvents !== undefined
       ? (data.bookstore.timelineEvents ? JSON.stringify(data.bookstore.timelineEvents) : null)
       : (existingStore?.timelineEvents ?? null),
@@ -417,8 +444,10 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
     },
   });
 
-  // Sync secondary/branch locations as independent bookstore entries if flagship
-  await syncBranchBookstores(bookstoreId, data.bookstore, now);
+  // Sync secondary/branch locations as independent bookstore entries if flagship (not for online-only stores)
+  if (resolvedStoreType !== "online") {
+    await syncBranchBookstores(bookstoreId, data.bookstore, now);
+  }
 
   // 2. Prepare Bookmark ID & Data
   const bookmarkId = data.bookmark.id || generateSlug(`${data.bookmark.title}-${Date.now().toString().slice(-4)}`);
@@ -533,16 +562,40 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
     where: eq(bookstores.id, bookstoreId),
   });
 
+  const resolvedStoreType = normalizeStoreType(
+    data.bookstore.storeType ?? existingStore?.storeType
+  );
+  const rawCity =
+    data.bookstore.city !== undefined
+      ? data.bookstore.city.trim()
+      : (existingStore?.city || "").trim();
+  const resolvedCity =
+    resolvedStoreType === "online"
+      ? ""
+      : resolvedStoreType === "chain"
+        ? rawCity
+        : rawCity || "Unknown City";
+
   const bookstoreValues = {
     id: bookstoreId,
     name: data.bookstore.name || existingStore?.name || "Independent Bookstore",
-    city: data.bookstore.city || existingStore?.city || "Unknown City",
-    stateProvince: data.bookstore.stateProvince ?? existingStore?.stateProvince ?? null,
+    storeType: resolvedStoreType,
+    city: resolvedCity,
+    stateProvince:
+      resolvedStoreType === "online"
+        ? null
+        : (data.bookstore.stateProvince ?? existingStore?.stateProvince ?? null),
     country: data.bookstore.country || existingStore?.country || "United States",
-    streetAddress: data.bookstore.streetAddress ?? existingStore?.streetAddress ?? null,
-    locations: data.bookstore.locations !== undefined
-      ? (data.bookstore.locations ? JSON.stringify(data.bookstore.locations) : null)
-      : existingStore?.locations ?? null,
+    streetAddress:
+      resolvedStoreType === "online"
+        ? null
+        : (data.bookstore.streetAddress ?? existingStore?.streetAddress ?? null),
+    locations:
+      resolvedStoreType === "online"
+        ? null
+        : data.bookstore.locations !== undefined
+          ? (data.bookstore.locations ? JSON.stringify(data.bookstore.locations) : null)
+          : existingStore?.locations ?? null,
     timelineEvents: data.bookstore.timelineEvents !== undefined
       ? (data.bookstore.timelineEvents ? JSON.stringify(data.bookstore.timelineEvents) : null)
       : (existingStore?.timelineEvents ?? null),
@@ -583,8 +636,10 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
     },
   });
 
-  // Sync secondary/branch locations as independent bookstore entries if flagship
-  await syncBranchBookstores(bookstoreId, data.bookstore, now);
+  // Sync secondary/branch locations as independent bookstore entries if flagship (not for online-only stores)
+  if (resolvedStoreType !== "online") {
+    await syncBranchBookstores(bookstoreId, data.bookstore, now);
+  }
 
   // Upsert archival media
   if (data.archivalMedia && data.archivalMedia.length > 0) {
@@ -1359,9 +1414,11 @@ export async function syncBookstoreToCurrentYearNews(
   } catch {}
 
   const cleanBlurb = (store.historicalBlurb || "").trim();
-  const locationLabel = [store.city, store.stateProvince]
+  const cleanCity = (store.city || "").trim();
+  const locationLabel = [cleanCity, store.stateProvince]
     .filter(Boolean)
     .join(", ");
+  const newsCity = cleanCity || "National / Online";
 
   let createdBirth = false;
   let createdObituary = false;
@@ -1382,13 +1439,15 @@ export async function syncBookstoreToCurrentYearNews(
       await createBookstoreNewsEntry({
         entryType: "birth",
         bookstoreName: store.name,
-        city: store.city,
+        city: newsCity,
         stateProvince: store.stateProvince || null,
         country: store.country || "United States",
         year: currentYear,
         summary:
           cleanBlurb ||
-          `${store.name} opened in ${locationLabel || store.city} in ${currentYear}.`,
+          (locationLabel
+            ? `${store.name} opened in ${locationLabel} in ${currentYear}.`
+            : `${store.name} opened in ${currentYear}.`),
         imageUrl: storefrontImageUrl,
         bookstoreId: store.id,
       });
@@ -1421,14 +1480,16 @@ export async function syncBookstoreToCurrentYearNews(
       await createBookstoreNewsEntry({
         entryType: "obituary",
         bookstoreName: store.name,
-        city: store.city,
+        city: newsCity,
         stateProvince: store.stateProvince || null,
         country: store.country || "United States",
         year: currentYear,
         yearsOperating,
         summary:
           cleanBlurb ||
-          `${store.name} in ${locationLabel || store.city} closed its doors in ${currentYear}.`,
+          (locationLabel
+            ? `${store.name} in ${locationLabel} closed its doors in ${currentYear}.`
+            : `${store.name} closed its doors in ${currentYear}.`),
         imageUrl: storefrontImageUrl,
         bookstoreId: store.id,
       });

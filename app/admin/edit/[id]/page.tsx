@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import { getBookmarkBySlug, getAllBookstores } from "@/lib/db/queries";
 import { BookmarkForm, BookmarkFormData } from "@/components/admin/BookmarkForm";
 import { parseTradePhotos } from "@/lib/utils/trade-photos";
+import { normalizeStoreType } from "@/lib/utils/store-type";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,7 @@ export default async function AdminEditBookmarkPage({
     bookstore: {
       id: store?.id,
       name: store?.name || "",
+      storeType: normalizeStoreType(store?.storeType),
       city: store?.city || "",
       stateProvince: store?.stateProvince || "",
       country: store?.country || "United States",

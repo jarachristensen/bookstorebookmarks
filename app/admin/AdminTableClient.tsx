@@ -43,6 +43,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { OtherBookmarksBulkUploaderModal } from "@/components/admin/OtherBookmarksBulkUploaderModal";
 import { TagManagerModal } from "@/components/admin/TagManagerModal";
+import { formatBookstoreLocation, normalizeStoreType } from "@/lib/utils/store-type";
 import { EditOtherBookmarkModal } from "@/components/admin/EditOtherBookmarkModal";
 import { ImageDropzone } from "@/components/admin/ImageDropzone";
 import { BookmarkZoomLightbox } from "@/components/exhibit/BookmarkZoomLightbox";
@@ -1297,12 +1298,7 @@ export function AdminTableClient({
                       </td>
                       <td className="py-3 px-4 font-serif text-stone-600">
                         {b.bookstore ? (
-                          <span>
-                            {b.bookstore.city}
-                            {b.bookstore.stateProvince
-                              ? `, ${b.bookstore.stateProvince}`
-                              : ""}
-                          </span>
+                          <span>{formatBookstoreLocation(b.bookstore)}</span>
                         ) : (
                           "—"
                         )}
@@ -1699,13 +1695,23 @@ export function AdminTableClient({
                   >
                     <td className="py-3 px-4">
                       <div className="space-y-0.5">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center flex-wrap gap-1.5">
                           <Link
                             href={`/admin/bookstores/${s.id}`}
                             className="font-serif font-bold text-stone-900 hover:text-[#2563EB]"
                           >
                             {s.name}
                           </Link>
+                          {normalizeStoreType(s.storeType) === "chain" && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300 uppercase">
+                              National Chain
+                            </span>
+                          )}
+                          {normalizeStoreType(s.storeType) === "online" && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/30 uppercase">
+                              Online-Only
+                            </span>
+                          )}
                           {s.isFlagship && (
                             <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#2563EB]/15 text-[#2563EB] border border-[#2563EB]/30">
                               1ST LOCATION (FLAGSHIP)
@@ -1718,10 +1724,7 @@ export function AdminTableClient({
                       </div>
                     </td>
                     <td className="py-3 px-4 font-serif text-stone-600">
-                      <span>
-                        {s.city}
-                        {s.stateProvince ? `, ${s.stateProvince}` : ""}
-                      </span>
+                      <span>{formatBookstoreLocation(s)}</span>
                     </td>
                     <td className="py-3 px-4">
                       {s.isStillOperating ? (

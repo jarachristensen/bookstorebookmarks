@@ -9,6 +9,7 @@ import {
   DEFAULT_STOREFRONT_IMAGE,
 } from "@/lib/utils/storefront";
 import { compareBookstoresAlphabetically } from "@/lib/utils/sorting";
+import { normalizeStoreType } from "@/lib/utils/store-type";
 import { Building2 } from "lucide-react";
 
 import { BookstoreCard } from "./BookstoreCard";
@@ -22,6 +23,7 @@ export function BookstoresDirectoryClient({
   bookstores,
   availableStorefronts,
 }: BookstoresDirectoryClientProps) {
+  const [selectedStoreType, setSelectedStoreType] = useState<"independent" | "chain" | "online" | "all">("independent");
   const [search, setSearch] = useState("");
   const [selectedCountry, setSelectedCountry] = useState("all");
   const [selectedState, setSelectedState] = useState("all");
@@ -79,15 +81,42 @@ export function BookstoresDirectoryClient({
     return Array.from(set).sort();
   }, [displayBookstores, selectedCountry, selectedState]);
 
+  const storeTypeCounts = useMemo(() => {
+    let independent = 0;
+    let chain = 0;
+    let online = 0;
+    for (const s of displayBookstores) {
+      const t = normalizeStoreType(s.storeType);
+      if (t === "chain") chain++;
+      else if (t === "online") online++;
+      else independent++;
+    }
+    return {
+      independent,
+      chain,
+      online,
+      all: displayBookstores.length,
+    };
+  }, [displayBookstores]);
+
+  const isSearching = search.trim() !== "";
+
   const filteredBookstores = useMemo(() => {
+    const searching = search.trim() !== "";
     return displayBookstores.filter((store) => {
+      // Automatically search across all store types when typing in search bar
+      if (!searching && selectedStoreType !== "all") {
+        if (normalizeStoreType(store.storeType) !== selectedStoreType) {
+          return false;
+        }
+      }
       if (selectedCountry !== "all" && store.country?.toLowerCase() !== selectedCountry.toLowerCase()) {
         return false;
       }
       if (selectedState !== "all" && store.stateProvince?.toLowerCase() !== selectedState.toLowerCase()) {
         return false;
       }
-      if (selectedCity !== "all" && store.city.toLowerCase() !== selectedCity.toLowerCase()) {
+      if (selectedCity !== "all" && (store.city || "").toLowerCase() !== selectedCity.toLowerCase()) {
         return false;
       }
       if (selectedStatus === "open" && !store.isStillOperating) {
@@ -96,13 +125,13 @@ export function BookstoresDirectoryClient({
       if (selectedStatus === "historic" && store.isStillOperating) {
         return false;
       }
-      if (search.trim() !== "") {
-        const q = search.toLowerCase();
+      if (searching) {
+        const q = search.toLowerCase().trim();
         const matchesName = store.name.toLowerCase().includes(q);
-        const matchesCity = store.city.toLowerCase().includes(q);
+        const matchesCity = (store.city || "").toLowerCase().includes(q);
         const matchesState = store.stateProvince?.toLowerCase().includes(q);
         const matchesCountry = store.country?.toLowerCase().includes(q);
-        const matchesBlurb = store.historicalBlurb.toLowerCase().includes(q);
+        const matchesBlurb = (store.historicalBlurb || "").toLowerCase().includes(q);
         const matchesFounders = store.founders?.toLowerCase().includes(q);
         const matchesChain = store.chainName?.toLowerCase().includes(q);
         const matchesBranch = store.branchLabel?.toLowerCase().includes(q);
@@ -119,10 +148,64 @@ export function BookstoresDirectoryClient({
       }
       return true;
     }).sort(compareBookstoresAlphabetically);
-  }, [bookstores, search, selectedCountry, selectedState, selectedCity, selectedStatus]);
+  }, [displayBookstores, selectedStoreType, search, selectedCountry, selectedState, selectedCity, selectedStatus]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* Store Type Filter Pills (Independent default; bypassed during search) */}
+      <div
+        role="tablist"
+        aria-label="Filter bookstores by type"
+        className="flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "independent", label: "Independent", count: storeTypeCounts.independent },
+              { id: "chain", label: "National Chains", count: storeTypeCounts.chain },
+              { id: "online", label: "Online-Only", count: storeTypeCounts.online },
+              { id: "all", label: "All", count: storeTypeCounts.all },
+            ] as const
+          ).map((pill) => {
+            const isActive = !isSearching && selectedStoreType === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setSelectedStoreType(pill.id);
+                  if (isSearching) setSearch("");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-serif font-semibold transition-all cursor-pointer border ${
+                  isActive
+                    ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                    : "bg-white text-stone-700 border-[#E8E2D5] hover:border-stone-400 hover:bg-[#FAF8F5]"
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span
+                  className={`font-mono text-[10px] px-1.5 py-0.2 rounded-full ${
+                    isActive
+                      ? "bg-white/20 text-amber-200"
+                      : "bg-[#FAF8F5] text-stone-500 border border-[#E8E2D5]"
+                  }`}
+                >
+                  {pill.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {isSearching && (
+          <span className="text-[11px] font-mono text-[#2563EB] bg-[#2563EB]/10 border border-[#2563EB]/25 px-2.5 py-1 rounded-full">
+            Searching all store types
+          </span>
+        )}
+      </div>
+
       {/* Search and Filters Bar */}
       <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs flex flex-col md:flex-row items-center gap-4">
         {/* Search Input */}

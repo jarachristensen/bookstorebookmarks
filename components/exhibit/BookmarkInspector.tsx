@@ -6,12 +6,14 @@ import Link from "next/link";
 import { BookmarkWithDetails } from "@/lib/db/queries";
 import { parseDimensions } from "@/lib/utils/dimensions";
 import { parseTradePhotos } from "@/lib/utils/trade-photos";
+import { formatBookstoreLocation, normalizeStoreType } from "@/lib/utils/store-type";
 import { Button } from "@/components/ui/Button";
 import {
   RotateCw,
   X,
   BookOpen,
   MapPin,
+  Globe,
   Calendar,
   Layers,
   Sparkles,
@@ -146,8 +148,12 @@ export function BookmarkInspector({
             <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-stone-500">
               {store && (
                 <span className="flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-[#F43F7A] shrink-0" />
-                  <span className="truncate">{store.city}, {store.country}</span>
+                  {normalizeStoreType(store.storeType) === "online" ? (
+                    <Globe className="w-3 h-3 text-[#2563EB] shrink-0" />
+                  ) : (
+                    <MapPin className="w-3 h-3 text-[#F43F7A] shrink-0" />
+                  )}
+                  <span className="truncate">{formatBookstoreLocation(store)}</span>
                 </span>
               )}
               {bookmark.yearProduced && (
@@ -326,7 +332,7 @@ export function BookmarkInspector({
                 >
                   <span>{store.name}</span>
                   <span>·</span>
-                  <span>{store.city}, {store.country}</span>
+                  <span>{formatBookstoreLocation(store)}</span>
                 </Link>
               )}
               {bookmark.acquisitionNotes && (
@@ -549,7 +555,7 @@ export function BookmarkInspector({
                 >
                   <span>{store.name}</span>
                   <span>·</span>
-                  <span>{store.city}, {store.country}</span>
+                  <span>{formatBookstoreLocation(store)}</span>
                 </Link>
               )}
             </div>
@@ -632,7 +638,7 @@ export function BookmarkInspector({
         imageUrl={zoomedTradePhoto || currentImageUrl}
         alt={zoomedTradePhoto ? `${bookmark.title} — Duplicate Condition Photo` : currentAlt}
         title={zoomedTradePhoto ? `${bookmark.title} (Duplicate Photo)` : bookmark.title}
-        subtitle={store ? `${store.name} · ${store.city}, ${store.country}` : undefined}
+        subtitle={store ? `${store.name} · ${formatBookstoreLocation(store)}` : undefined}
         notes={zoomedTradePhoto ? tradeCondition || undefined : bookmark.acquisitionNotes}
         flipSide={
           zoomedTradePhoto

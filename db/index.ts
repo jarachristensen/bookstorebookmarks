@@ -81,6 +81,7 @@ export async function initDb() {
       timeline_events TEXT,
       is_flagship INTEGER DEFAULT 0,
       flagship_id TEXT,
+      store_type TEXT NOT NULL DEFAULT 'independent',
       chain_name TEXT,
       branch_label TEXT,
       year_opened INTEGER NOT NULL,
@@ -114,6 +115,9 @@ export async function initDb() {
   } catch (_) {}
   try {
     await client.execute(`ALTER TABLE bookstores ADD COLUMN branch_label TEXT;`);
+  } catch (_) {}
+  try {
+    await client.execute(`ALTER TABLE bookstores ADD COLUMN store_type TEXT NOT NULL DEFAULT 'independent';`);
   } catch (_) {}
 
   await client.execute(`

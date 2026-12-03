@@ -8,6 +8,7 @@ import {
   resolveStorefrontImage,
   DEFAULT_STOREFRONT_IMAGE,
 } from "@/lib/utils/storefront";
+import { formatBookstoreLocation, normalizeStoreType } from "@/lib/utils/store-type";
 
 export interface BookstoreCardProps {
   store: BookstoreWithDetails;
@@ -22,10 +23,12 @@ export function BookstoreCard({ store, availableStorefronts, priority = false }:
 
   const isFiller = imgSrc === DEFAULT_STOREFRONT_IMAGE || hasError;
 
-  const locationString = useMemo(() => {
-    const parts = [store.city, store.stateProvince, store.country].filter(Boolean);
-    return parts.join(", ");
-  }, [store.city, store.stateProvince, store.country]);
+  const storeType = normalizeStoreType(store.storeType);
+
+  const locationString = useMemo(
+    () => formatBookstoreLocation(store),
+    [store.storeType, store.city, store.stateProvince, store.country]
+  );
 
   const yearsString = useMemo(() => {
     const opened = store.yearOpened || "1900";
@@ -71,16 +74,28 @@ export function BookstoreCard({ store, availableStorefronts, priority = false }:
             <h3 className="font-serif text-base sm:text-lg font-bold text-stone-900 leading-snug line-clamp-2 group-hover:text-[#F43F7A] transition-colors">
               {store.name}
             </h3>
-            {store.isFlagship && (
-              <span className="inline-block mt-1 px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/20">
-                1st Location (Flagship)
-              </span>
-            )}
-            {store.branchLabel && !store.isFlagship && (
-              <span className="inline-block mt-1 px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-amber-100 text-amber-900 border border-amber-200">
-                {store.branchLabel}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-1 mt-1">
+              {storeType === "chain" && (
+                <span className="inline-block px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-amber-100 text-amber-900 border border-amber-300">
+                  National Chain
+                </span>
+              )}
+              {storeType === "online" && (
+                <span className="inline-block px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/25">
+                  Online Bookstore
+                </span>
+              )}
+              {store.isFlagship && (
+                <span className="inline-block px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-[#2563EB]/10 text-[#2563EB] border border-[#2563EB]/20">
+                  1st Location (Flagship)
+                </span>
+              )}
+              {store.branchLabel && !store.isFlagship && (
+                <span className="inline-block px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-amber-100 text-amber-900 border border-amber-200">
+                  {store.branchLabel}
+                </span>
+              )}
+            </div>
           </div>
           <div className="shrink-0 pt-0.5">
             {store.isStillOperating ? (

@@ -10,6 +10,12 @@ import { Bookstore } from "@/db/schema";
 import { parseDimensions } from "@/lib/utils/dimensions";
 import { compressImageIfNeeded } from "@/lib/utils/image-compressor";
 import {
+  STORE_TYPE_OPTIONS,
+  StoreType,
+  normalizeStoreType,
+  formatBookstoreLocation,
+} from "@/lib/utils/store-type";
+import {
   Bookmark,
   Building2,
   Sparkles,
@@ -57,6 +63,7 @@ export interface BookmarkFormData {
   bookstore: {
     id?: string;
     name: string;
+    storeType?: StoreType;
     city: string;
     stateProvince: string;
     country: string;
@@ -128,6 +135,7 @@ export function BookmarkForm({
       bookstore: {
         id: "",
         name: "",
+        storeType: "independent",
         city: "",
         stateProvince: "",
         country: "United States",
@@ -197,6 +205,7 @@ export function BookmarkForm({
       bookstore: {
         id: found.id,
         name: found.name,
+        storeType: normalizeStoreType(found.storeType),
         city: found.city,
         stateProvince: found.stateProvince || "",
         country: found.country,
@@ -214,6 +223,7 @@ export function BookmarkForm({
   };
 
   const parsedDimensions = parseDimensions(formData.bookmark.dimensions);
+  const currentStoreType = normalizeStoreType(formData.bookstore.storeType);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -229,8 +239,17 @@ export function BookmarkForm({
       return;
     }
 
-    if (!formData.bookmark.title?.trim() || !formData.bookstore.name?.trim() || !formData.bookstore.city?.trim()) {
-      setError("Please fill in the required title, bookstore name, and city fields.");
+    const requiresCity = currentStoreType === "independent";
+    if (
+      !formData.bookmark.title?.trim() ||
+      !formData.bookstore.name?.trim() ||
+      (requiresCity && !formData.bookstore.city?.trim())
+    ) {
+      setError(
+        requiresCity
+          ? "Please fill in the required title, bookstore name, and city fields."
+          : "Please fill in the required title and bookstore name fields."
+      );
       return;
     }
 
@@ -262,6 +281,10 @@ export function BookmarkForm({
         bookstore: {
           ...formData.bookstore,
           id: selectedStoreMode === "existing" ? formData.bookstore.id : undefined,
+          storeType: currentStoreType,
+          city: currentStoreType === "online" ? "" : (formData.bookstore.city || "").trim(),
+          stateProvince: currentStoreType === "online" ? "" : formData.bookstore.stateProvince,
+          streetAddress: currentStoreType === "online" ? "" : formData.bookstore.streetAddress,
           yearOpened: Number(formData.bookstore.yearOpened) || 1900,
           yearClosed: formData.bookstore.yearClosed
             ? Number(formData.bookstore.yearClosed)
@@ -892,6 +915,7 @@ export function BookmarkForm({
                     bookmark: { ...prev.bookmark, bookstoreId: undefined },
                     bookstore: {
                       name: "",
+                      storeType: "independent",
                       city: "",
                       stateProvince: "",
                       country: "United States",
@@ -935,7 +959,7 @@ export function BookmarkForm({
             >
               {bookstoresList.map((store) => (
                 <option key={store.id} value={store.id}>
-                  {store.name} — {store.city}{store.stateProvince ? `, ${store.stateProvince}` : ""}, {store.country} ({store.yearOpened}–{store.yearClosed || "Present"})
+                  {store.name} — {formatBookstoreLocation(store)} ({store.yearOpened}–{store.yearClosed || "Present"})
                 </option>
               ))}
             </select>
@@ -944,6 +968,49 @@ export function BookmarkForm({
             </p>
           </div>
         )}
+
+        {/* Store Type Selector */}
+        <div className="space-y-2">
+          <label className="block text-xs font-mono text-stone-600 uppercase tracking-wider">
+            BOOKSTORE TYPE
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {STORE_TYPE_OPTIONS.map((opt) => {
+              const active = currentStoreType === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      bookstore: { ...prev.bookstore, storeType: opt.value },
+                    }))
+                  }
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#2563EB]/10 border-[#2563EB] ring-1 ring-[#2563EB]/30"
+                      : "bg-[#FAF8F5] border-[#E8E2D5] hover:border-stone-400"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-serif font-bold text-stone-900">
+                      {opt.label}
+                    </span>
+                    {active && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#2563EB] text-white uppercase">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] font-sans text-stone-500 mt-0.5 leading-snug">
+                    {opt.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Bookstore Name with Live Autocomplete Dropdown */}
@@ -1064,7 +1131,7 @@ export function BookmarkForm({
                               )}
                             </div>
                             <div className="text-[11px] text-stone-500 font-serif">
-                              {store.city}{store.stateProvince ? `, ${store.stateProvince}` : ""}, {store.country}
+                              {formatBookstoreLocation(store)}
                               {store.streetAddress ? ` • ${store.streetAddress}` : ""}
                             </div>
                           </div>
@@ -1085,7 +1152,7 @@ export function BookmarkForm({
                 <div className="flex items-center gap-2">
                   <LinkIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span>
-                    Linked to existing archive bookstore: <strong>{formData.bookstore.name}</strong> ({formData.bookstore.city}{formData.bookstore.stateProvince ? `, ${formData.bookstore.stateProvince}` : ""})
+                    Linked to existing archive bookstore: <strong>{formData.bookstore.name}</strong> ({formatBookstoreLocation(formData.bookstore)})
                   </span>
                 </div>
                 <button
@@ -1111,46 +1178,54 @@ export function BookmarkForm({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              CITY *
-            </label>
-            <input
-              type="text"
-              required
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. New York"
-              value={formData.bookstore.city}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  bookstore: { ...formData.bookstore, city: e.target.value },
-                })
-              }
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
+          {currentStoreType !== "online" && (
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                {currentStoreType === "chain" ? "CITY (OPTIONAL)" : "CITY *"}
+              </label>
+              <input
+                type="text"
+                required={currentStoreType === "independent"}
+                data-1p-ignore
+                autoComplete="off"
+                placeholder={
+                  currentStoreType === "chain"
+                    ? "Leave blank for brand-wide bookmarks"
+                    : "e.g. New York"
+                }
+                value={formData.bookstore.city}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    bookstore: { ...formData.bookstore, city: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+          )}
 
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              STATE / PROVINCE
-            </label>
-            <input
-              type="text"
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. NY"
-              value={formData.bookstore.stateProvince || ""}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  bookstore: { ...formData.bookstore, stateProvince: e.target.value },
-                })
-              }
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
+          {currentStoreType !== "online" && (
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                STATE / PROVINCE
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="e.g. NY"
+                value={formData.bookstore.stateProvince || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    bookstore: { ...formData.bookstore, stateProvince: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-mono text-stone-600 mb-1">
@@ -1200,25 +1275,31 @@ export function BookmarkForm({
             </datalist>
           </div>
 
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              STREET ADDRESS
-            </label>
-            <input
-              type="text"
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. 41 West 47th Street"
-              value={formData.bookstore.streetAddress || ""}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  bookstore: { ...formData.bookstore, streetAddress: e.target.value },
-                })
-              }
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
+          {currentStoreType !== "online" && (
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                STREET ADDRESS
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder={
+                  currentStoreType === "chain"
+                    ? "Optional — leave blank for brand-wide bookmarks"
+                    : "e.g. 41 West 47th Street"
+                }
+                value={formData.bookstore.streetAddress || ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    bookstore: { ...formData.bookstore, streetAddress: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-mono text-stone-600 mb-1">

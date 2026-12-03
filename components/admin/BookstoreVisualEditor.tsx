@@ -15,6 +15,11 @@ import {
 import { parseClippingFilename, sortMediaByMostRecent } from "@/lib/utils/clipping-parser";
 import { compressImageIfNeeded } from "@/lib/utils/image-compressor";
 import {
+  STORE_TYPE_OPTIONS,
+  StoreType,
+  normalizeStoreType,
+} from "@/lib/utils/store-type";
+import {
   MapPin,
   Calendar,
   ExternalLink,
@@ -57,6 +62,9 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
 
   // Basic Info Form State
   const [name, setName] = useState(initialData.name);
+  const [storeType, setStoreType] = useState<StoreType>(
+    normalizeStoreType(initialData.storeType)
+  );
   const [city, setCity] = useState(initialData.city);
   const [stateProvince, setStateProvince] = useState(initialData.stateProvince || "");
   const [country, setCountry] = useState(initialData.country || "United States");
@@ -726,16 +734,32 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
     setSaveSuccess(false);
 
     try {
+      const isOnline = storeType === "online";
+      const isChain = storeType === "chain";
       const primaryLoc = locations[0];
+      const hasAnyPhysicalLocation = locations.some(
+        (l) => Boolean(l.streetAddress?.trim() || l.city?.trim())
+      );
       const payload = {
         bookstore: {
           id: initialData.id,
           name: name.trim(),
-          city: primaryLoc?.city || city.trim(),
-          stateProvince: primaryLoc?.stateProvince || stateProvince.trim() || null,
-          country: primaryLoc?.country || country.trim(),
-          streetAddress: primaryLoc?.streetAddress || streetAddress.trim() || null,
-          locations: locations,
+          storeType,
+          city: isOnline ? "" : (primaryLoc?.city?.trim() || city.trim()),
+          stateProvince: isOnline
+            ? null
+            : (primaryLoc?.stateProvince?.trim() || stateProvince.trim() || null),
+          country: isOnline
+            ? (country.trim() || "United States")
+            : (primaryLoc?.country?.trim() || country.trim() || "United States"),
+          streetAddress: isOnline
+            ? null
+            : (primaryLoc?.streetAddress?.trim() || streetAddress.trim() || null),
+          locations: isOnline
+            ? null
+            : isChain && !hasAnyPhysicalLocation
+              ? null
+              : locations,
           isFlagship: isFlagship,
           flagshipId: isFlagship ? null : flagshipId || null,
           chainName: chainName.trim() || null,
@@ -887,6 +911,27 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
                   />
                 </div>
               )}
+            </div>
+
+            {/* Store Type Selector */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <span className="text-xs font-mono uppercase tracking-wider text-stone-500">Store Type:</span>
+              <div className="inline-flex flex-wrap rounded-xl bg-[#FAF8F5] p-1 border border-[#E8E2D5] gap-1">
+                {STORE_TYPE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setStoreType(opt.value)}
+                    className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                      storeType === opt.value
+                        ? "bg-[#2563EB] text-white shadow-xs"
+                        : "text-stone-500 hover:text-stone-900"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1044,6 +1089,19 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
       </section>
 
       {/* 2.5 Historic Locations & Relocations Editor */}
+      {storeType === "online" ? (
+        <section className="p-5 sm:p-6 rounded-2xl bg-[#2563EB]/5 border border-[#2563EB]/20 flex items-start gap-3">
+          <Globe className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-xs font-mono font-bold text-[#2563EB] uppercase tracking-wider">
+              Online-Only Bookstore — No Physical Address Required
+            </p>
+            <p className="text-xs font-serif text-stone-600">
+              Physical addresses and Google Maps are hidden for Online-Only bookstores. Enter the store&apos;s website URL in the header above.
+            </p>
+          </div>
+        </section>
+      ) : (
       <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E8E2D5] pb-4">
           <div className="space-y-1">
@@ -1248,6 +1306,7 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
           ))}
         </div>
       </section>
+      )}
 
       {/* 3. Hero Showcase: Storefront Photo (Left) & Cataloged Bookmarks (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

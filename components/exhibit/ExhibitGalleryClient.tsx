@@ -6,6 +6,7 @@ import { RisographHero } from "@/components/home/RisographHero";
 import { BookmarkPaperSpread } from "@/components/home/BookmarkPaperSpread";
 import { BookmarkInspector } from "./BookmarkInspector";
 import { BookstoreDossier } from "./BookstoreDossier";
+import { normalizeStoreType } from "@/lib/utils/store-type";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface FilterOptions {
@@ -46,12 +47,34 @@ export function ExhibitGalleryClient({
   }, [initialBookmarks]);
 
   // Filter States
+  const [storeTypeFilter, setStoreTypeFilter] = useState<"independent" | "chain" | "online" | "all">("independent");
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState("all");
   const [state, setState] = useState("all");
   const [city, setCity] = useState("all");
   const [era, setEra] = useState("all");
   const [status, setStatus] = useState<"all" | "open" | "historic">("all");
+
+  // Counts by Store Type for one-click pill bar
+  const storeTypeCounts = useMemo(() => {
+    let independent = 0;
+    let chain = 0;
+    let online = 0;
+    for (const bm of initialBookmarks) {
+      const t = normalizeStoreType(bm.bookstore?.storeType);
+      if (t === "chain") chain++;
+      else if (t === "online") online++;
+      else independent++;
+    }
+    return {
+      independent,
+      chain,
+      online,
+      all: initialBookmarks.length,
+    };
+  }, [initialBookmarks]);
+
+  const isSearching = search.trim() !== "";
 
   // Modal / Selection States
   const [inspectingBookmark, setInspectingBookmark] = useState<BookmarkWithDetails | null>(null);
@@ -97,15 +120,24 @@ export function ExhibitGalleryClient({
 
   // Filter Logic (Evaluated against the randomized collection)
   const filteredBookmarks = useMemo(() => {
+    const searching = search.trim() !== "";
     return shuffledBookmarks.filter((bm) => {
       const store = bm.bookstore;
 
+      // 0. Store Type filter (automatically bypassed during search so all store types are searchable)
+      if (!searching && storeTypeFilter !== "all") {
+        const bmStoreType = normalizeStoreType(store?.storeType);
+        if (bmStoreType !== storeTypeFilter) {
+          return false;
+        }
+      }
+
       // 1. Search query across title, bookstore name, city, state, country, and notes
-      if (search.trim()) {
-        const q = search.toLowerCase();
+      if (searching) {
+        const q = search.toLowerCase().trim();
         const matchTitle = bm.title.toLowerCase().includes(q);
         const matchStore = store?.name.toLowerCase().includes(q);
-        const matchCity = store?.city.toLowerCase().includes(q);
+        const matchCity = store?.city?.toLowerCase().includes(q);
         const matchState = store?.stateProvince?.toLowerCase().includes(q);
         const matchCountry = store?.country?.toLowerCase().includes(q);
         const matchNotes = bm.acquisitionNotes?.toLowerCase().includes(q);
@@ -152,7 +184,7 @@ export function ExhibitGalleryClient({
 
       return true;
     });
-  }, [shuffledBookmarks, search, country, state, city, era, status]);
+  }, [shuffledBookmarks, storeTypeFilter, search, country, state, city, era, status]);
 
   // Handlers for filter controls
   const handleSearchChange = (val: string) => setSearch(val);
@@ -170,6 +202,7 @@ export function ExhibitGalleryClient({
   const handleStatusChange = (val: "all" | "open" | "historic") => setStatus(val);
 
   const handleResetFilters = () => {
+    setStoreTypeFilter("independent");
     setSearch("");
     setCountry("all");
     setState("all");
@@ -214,6 +247,60 @@ export function ExhibitGalleryClient({
         onStatusChange={handleStatusChange}
         onShuffle={handleShuffle}
       />
+
+      {/* Store Type Filter Pills (Independent default; bypassed when searching) */}
+      <div
+        role="tablist"
+        aria-label="Filter bookmarks by bookstore type"
+        className="flex flex-wrap items-center justify-between gap-2 px-1 py-2"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: "independent", label: "Independent", count: storeTypeCounts.independent },
+              { id: "chain", label: "National Chains", count: storeTypeCounts.chain },
+              { id: "online", label: "Online-Only", count: storeTypeCounts.online },
+              { id: "all", label: "All", count: storeTypeCounts.all },
+            ] as const
+          ).map((pill) => {
+            const isActive = !isSearching && storeTypeFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setStoreTypeFilter(pill.id);
+                  if (isSearching) setSearch("");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-serif font-semibold transition-all cursor-pointer border ${
+                  isActive
+                    ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                    : "bg-white text-stone-700 border-[#E8E2D5] hover:border-stone-400 hover:bg-[#FAF8F5]"
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span
+                  className={`font-mono text-[10px] px-1.5 py-0.2 rounded-full ${
+                    isActive
+                      ? "bg-white/20 text-amber-200"
+                      : "bg-[#FAF8F5] text-stone-500 border border-[#E8E2D5]"
+                  }`}
+                >
+                  {pill.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {isSearching && (
+          <span className="text-[11px] font-mono text-[#2563EB] bg-[#2563EB]/10 border border-[#2563EB]/25 px-2.5 py-1 rounded-full">
+            Searching all store types
+          </span>
+        )}
+      </div>
 
       {/* Dense Minimalist Bookmark Paper Spread Grid */}
       <BookmarkPaperSpread

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { BookmarkWithDetails } from "@/lib/db/queries";
 import { ArchivalMedia } from "@/db/schema";
 import { Badge } from "@/components/ui/Badge";
+import { formatBookstoreLocation, shouldShowStoreMap } from "@/lib/utils/store-type";
 import { Button } from "@/components/ui/Button";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { ClippingLightbox } from "./ClippingLightbox";
@@ -110,22 +111,29 @@ export function BookstoreDossier({
 
             {/* Core Info Row */}
             <div className="flex flex-wrap items-center gap-y-2 gap-x-6 text-sm text-stone-600 font-serif">
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                  `${store.name}, ${store.streetAddress || ""}, ${store.city}, ${store.country}`
-                )}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 text-[#F43F7A] hover:underline font-semibold"
-                title="View on Google Maps"
-              >
-                <MapPin className="w-4 h-4" />
-                <span>
-                  {store.streetAddress ? `${store.streetAddress}, ` : ""}
-                  {store.city}, {store.stateProvince || store.country}
+              {shouldShowStoreMap(store) ? (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    `${store.name}, ${store.streetAddress || ""}, ${store.city}, ${store.country}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 text-[#F43F7A] hover:underline font-semibold"
+                  title="View on Google Maps"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>
+                    {store.streetAddress ? `${store.streetAddress}, ` : ""}
+                    {formatBookstoreLocation(store)}
+                  </span>
+                  <ExternalLink className="w-3 h-3 text-stone-400" />
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 text-stone-700 font-semibold">
+                  <MapPin className="w-4 h-4 text-[#2563EB]" />
+                  <span>{formatBookstoreLocation(store)}</span>
                 </span>
-                <ExternalLink className="w-3 h-3 text-stone-400" />
-              </a>
+              )}
 
               {store.founders && (
                 <div className="flex items-center gap-1.5 text-stone-500">

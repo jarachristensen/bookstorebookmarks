@@ -169,13 +169,18 @@ export function BookstoreVerticalTimeline({
 
     // 1. Grand Opening / Founding Event
     const primaryAddress = parsedLocations[0]?.streetAddress || bookstore.streetAddress || "";
+    const cleanCity = (bookstore.city || "").trim();
     events.push({
       id: "ev-founding",
       year: bookstore.yearOpened,
       label: "Grand Opening",
       description: primaryAddress
-        ? `${primaryAddress}, ${bookstore.city}`
-        : `Established in ${bookstore.city}`,
+        ? cleanCity
+          ? `${primaryAddress}, ${cleanCity}`
+          : primaryAddress
+        : cleanCity
+          ? `Established in ${cleanCity}`
+          : `Founded in ${bookstore.yearOpened}`,
       type: "opening",
       media: storefrontMedia,
     });
@@ -254,9 +259,9 @@ export function BookstoreVerticalTimeline({
         id: "ev-closure",
         year: bookstore.yearClosed,
         label: "Store Closed",
-        description: `Operations ceased after ${
-          bookstore.yearClosed - bookstore.yearOpened
-        } years serving readers in ${bookstore.city}.`,
+        description: cleanCity
+          ? `Operations ceased after ${bookstore.yearClosed - bookstore.yearOpened} years serving readers in ${cleanCity}.`
+          : `Operations ceased after ${bookstore.yearClosed - bookstore.yearOpened} years serving readers.`,
         type: "closure",
         media: null,
       });
@@ -458,7 +463,7 @@ export function BookstoreVerticalTimeline({
           TIMELINE
         </h2>
         <div className="text-[11px] font-serif italic text-stone-600 mt-0.5">
-          Annals of {bookstore.name} · {bookstore.city}
+          Annals of {bookstore.name}{bookstore.city ? ` · ${bookstore.city}` : ""}
         </div>
       </div>
 

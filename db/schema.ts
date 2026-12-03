@@ -36,6 +36,7 @@ export const bookstores = sqliteTable("bookstores", {
   timelineEvents: text("timeline_events"), // JSON stringified CustomTimelineEvent[]
   isFlagship: integer("is_flagship", { mode: "boolean" }).default(false),
   flagshipId: text("flagship_id"), // parent flagship bookstore ID if this is a branch
+  storeType: text("store_type").notNull().default("independent"), // 'independent' | 'chain' | 'online'
   chainName: text("chain_name"), // brand or chain group name (e.g. "Borders Book Shop")
   branchLabel: text("branch_label"), // e.g. "Ann Arbor Flagship", "Chestnut Hill Branch"
   yearOpened: integer("year_opened").notNull(),

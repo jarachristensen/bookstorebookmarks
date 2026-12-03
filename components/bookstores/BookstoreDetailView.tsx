@@ -26,10 +26,16 @@ import {
   Navigation,
   Building2,
   ZoomIn,
+  Globe,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { marked } from "marked";
 import { resolveStorefrontImage, DEFAULT_STOREFRONT_IMAGE } from "@/lib/utils/storefront";
+import {
+  formatBookstoreLocation,
+  normalizeStoreType,
+  shouldShowStoreMap,
+} from "@/lib/utils/store-type";
 
 export interface BookstoreDetailViewProps {
   bookstore: BookstoreWithDetails;
@@ -59,6 +65,9 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
   const [selectedBookmark, setSelectedBookmark] = useState<BookmarkWithDetails | null>(null);
   const [selectedLightboxMedia, setSelectedLightboxMedia] = useState<ArchivalMedia | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const storeType = normalizeStoreType(bookstore.storeType);
+  const showMap = shouldShowStoreMap(bookstore);
+  const formattedLocation = formatBookstoreLocation(bookstore);
 
   // Helper to identify directory cutout images that belong only on directory view
   const isDirectoryCutout = (m: ArchivalMedia) =>
@@ -178,6 +187,18 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
               {bookstore.name}
             </h1>
 
+            {storeType === "chain" && (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500 text-white shadow-xs tracking-wider uppercase">
+                NATIONAL CHAIN
+              </span>
+            )}
+
+            {storeType === "online" && (
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#2563EB] text-white shadow-xs tracking-wider uppercase">
+                ONLINE BOOKSTORE
+              </span>
+            )}
+
             {bookstore.isFlagship && (
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#2563EB] text-white shadow-xs tracking-wider">
                 1ST LOCATION (FLAGSHIP)
@@ -204,12 +225,12 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
           {/* Location & Active Years */}
           <div className="flex items-center gap-4 text-xs font-sans text-stone-600 shrink-0">
             <span className="flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-[#F59E0B]" />
-              <span>
-                {bookstore.city}
-                {bookstore.stateProvince ? `, ${bookstore.stateProvince}` : ""},{" "}
-                {bookstore.country}
-              </span>
+              {storeType === "online" ? (
+                <Globe className="w-3.5 h-3.5 text-[#2563EB]" />
+              ) : (
+                <MapPin className="w-3.5 h-3.5 text-[#F59E0B]" />
+              )}
+              <span>{formattedLocation}</span>
             </span>
             <span>·</span>
             <span className="flex items-center gap-1 font-serif">
@@ -574,8 +595,8 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
         </section>
       )}
 
-      {/* 7. Historic Location & Interactive Google Map */}
-      <BookstoreGoogleMap bookstore={bookstore} />
+      {/* 7. Historic Location & Interactive Google Map (hidden for Online-Only & addressless brand-wide chains) */}
+      {showMap && <BookstoreGoogleMap bookstore={bookstore} />}
 
       {/* Bookmark Inspector Modal with Fullscreen Zoom capability */}
       <AnimatePresence>

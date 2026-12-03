@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Image from "next/image";
 import { BookmarkWithDetails } from "@/lib/db/queries";
 import { parseDimensions } from "@/lib/utils/dimensions";
+import { formatBookstoreLocation } from "@/lib/utils/store-type";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Eye, RotateCcw } from "lucide-react";
 
@@ -160,9 +161,7 @@ function BookmarkPaperItem({
     : isLandscape || isBookmarkLandscape(bookmark, detectedLandscapeIds, detectedPortraitIds);
   const isHovered = hoveredId === bookmark.id;
   const store = bookmark.bookstore;
-  const locationStr = [store?.city, store?.stateProvince || store?.country]
-    .filter(Boolean)
-    .join(", ");
+  const locationStr = store ? formatBookstoreLocation(store) : "";
 
   return (
     <div

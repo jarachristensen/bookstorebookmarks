@@ -7,6 +7,11 @@ import { BookstoreWithDetails } from "@/lib/db/queries";
 import { BookstoreLocation, CustomTimelineEvent } from "@/db/schema";
 import { MediaManager, MediaItem } from "@/components/admin/MediaManager";
 import { BookstoreVerticalTimeline } from "@/components/bookstores/BookstoreVerticalTimeline";
+import {
+  STORE_TYPE_OPTIONS,
+  StoreType,
+  normalizeStoreType,
+} from "@/lib/utils/store-type";
 import { Button } from "@/components/ui/Button";
 import {
   Building2,
@@ -24,6 +29,7 @@ import {
   Eye,
   Edit3,
   Network,
+  Globe,
 } from "lucide-react";
 import { marked } from "marked";
 
@@ -113,6 +119,7 @@ export function BookstoreDetailEditor({
   const [formData, setFormData] = useState({
     id: initialData?.id || "",
     name: initialData?.name || "",
+    storeType: normalizeStoreType(initialData?.storeType) as StoreType,
     city: initialData?.city || "",
     stateProvince: initialData?.stateProvince || "",
     country: initialData?.country || "United States",
@@ -220,16 +227,33 @@ export function BookstoreDetailEditor({
     setLoading(true);
 
     try {
+      const isOnline = formData.storeType === "online";
+      const isChain = formData.storeType === "chain";
       const primaryLoc = locations[0];
+      const hasAnyPhysicalLocation = locations.some(
+        (l) => Boolean(l.streetAddress?.trim() || l.city?.trim())
+      );
+
       const payload = {
         bookstore: {
           id: formData.id || undefined,
           name: formData.name,
-          city: primaryLoc?.city || formData.city,
-          stateProvince: primaryLoc?.stateProvince || formData.stateProvince || null,
-          country: primaryLoc?.country || formData.country || "United States",
-          streetAddress: primaryLoc?.streetAddress || formData.streetAddress || null,
-          locations: locations,
+          storeType: formData.storeType,
+          city: isOnline ? "" : (primaryLoc?.city?.trim() || formData.city.trim()),
+          stateProvince: isOnline
+            ? null
+            : (primaryLoc?.stateProvince?.trim() || formData.stateProvince.trim() || null),
+          country: isOnline
+            ? (formData.country.trim() || "United States")
+            : (primaryLoc?.country?.trim() || formData.country.trim() || "United States"),
+          streetAddress: isOnline
+            ? null
+            : (primaryLoc?.streetAddress?.trim() || formData.streetAddress.trim() || null),
+          locations: isOnline
+            ? null
+            : isChain && !hasAnyPhysicalLocation
+              ? null
+              : locations,
           isFlagship: formData.isFlagship,
           flagshipId: formData.isFlagship ? null : formData.flagshipId || null,
           chainName: formData.chainName.trim() || null,
@@ -336,6 +360,44 @@ export function BookstoreDetailEditor({
           <span>1. Bookstore Identity &amp; Overview</span>
         </div>
 
+        {/* Store Type Selector */}
+        <div className="space-y-2">
+          <label className="block text-xs font-mono text-stone-600 uppercase tracking-wider">
+            STORE TYPE *
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {STORE_TYPE_OPTIONS.map((opt) => {
+              const active = formData.storeType === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setFormData({ ...formData, storeType: opt.value })}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#2563EB]/10 border-[#2563EB] ring-1 ring-[#2563EB]/30"
+                      : "bg-[#FAF8F5] border-[#E8E2D5] hover:border-stone-400"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-serif font-bold text-stone-900">
+                      {opt.label}
+                    </span>
+                    {active && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#2563EB] text-white uppercase">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-sans text-stone-500 mt-1 leading-snug">
+                    {opt.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="sm:col-span-2">
             <label className="block text-xs font-mono text-stone-600 mb-1">
@@ -346,51 +408,82 @@ export function BookstoreDetailEditor({
               required
               data-1p-ignore
               autoComplete="off"
-              placeholder="e.g. Gotham Book Mart"
+              placeholder={
+                formData.storeType === "online"
+                  ? "e.g. Bookshop.org"
+                  : formData.storeType === "chain"
+                    ? "e.g. Barnes & Noble, B. Dalton Bookseller"
+                    : "e.g. Gotham Book Mart"
+              }
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              PRIMARY CITY *
-            </label>
-            <input
-              type="text"
-              required
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. New York"
-              value={formData.city}
-              onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
+          {formData.storeType === "online" ? (
+            <div>
+              <label className="block text-xs font-mono text-[#2563EB] font-bold mb-1">
+                WEBSITE URL
+              </label>
+              <input
+                type="url"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="https://bookshop.org"
+                value={formData.websiteUrl}
+                onChange={(e) => setFormData({ ...formData, websiteUrl: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#2563EB]/40 rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-mono"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                {formData.storeType === "chain"
+                  ? "PRIMARY CITY (OPTIONAL — BLANK FOR BRAND-WIDE)"
+                  : "PRIMARY CITY *"}
+              </label>
+              <input
+                type="text"
+                required={formData.storeType === "independent"}
+                data-1p-ignore
+                autoComplete="off"
+                placeholder={
+                  formData.storeType === "chain"
+                    ? "Leave blank for brand-wide bookmarks"
+                    : "e.g. New York"
+                }
+                value={formData.city}
+                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+          )}
+
+          {formData.storeType !== "online" && (
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                STATE / PROVINCE
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="e.g. NY or Île-de-France"
+                value={formData.stateProvince}
+                onChange={(e) => setFormData({ ...formData, stateProvince: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-mono text-stone-600 mb-1">
-              STATE / PROVINCE
+              {formData.storeType === "independent" ? "COUNTRY *" : "COUNTRY (OPTIONAL)"}
             </label>
             <input
               type="text"
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. NY or Île-de-France"
-              value={formData.stateProvince}
-              onChange={(e) => setFormData({ ...formData, stateProvince: e.target.value })}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              COUNTRY *
-            </label>
-            <input
-              type="text"
-              required
+              required={formData.storeType === "independent"}
               data-1p-ignore
               autoComplete="off"
               list="country-suggestions"
@@ -486,6 +579,7 @@ export function BookstoreDetailEditor({
       </section>
 
       {/* 1.5 Chain & Flagship Network Configuration */}
+      {formData.storeType !== "online" && (
       <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E8E2D5]">
           <div className="flex items-center gap-2 text-sm font-mono font-bold text-[#2563EB] uppercase tracking-wider">
@@ -655,8 +749,22 @@ export function BookstoreDetailEditor({
           </div>
         )}
       </section>
+      )}
 
       {/* 2. Multi-Location & Relocation History Manager */}
+      {formData.storeType === "online" ? (
+        <section className="p-5 sm:p-6 rounded-2xl bg-[#2563EB]/5 border border-[#2563EB]/20 flex items-start gap-3">
+          <Globe className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-xs font-mono font-bold text-[#2563EB] uppercase tracking-wider">
+              Online-Only Bookstore — No Physical Address Required
+            </p>
+            <p className="text-xs font-serif text-stone-600">
+              Physical street addresses, relocation history, and Google Maps are automatically hidden on the public page for Online-Only bookstores.
+            </p>
+          </div>
+        </section>
+      ) : (
       <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D5]">
           <div>
@@ -748,14 +856,20 @@ export function BookstoreDetailEditor({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-mono text-stone-600 mb-1">
-                    STREET ADDRESS *
+                    {formData.storeType === "chain"
+                      ? "STREET ADDRESS (OPTIONAL)"
+                      : "STREET ADDRESS *"}
                   </label>
                   <input
                     type="text"
-                    required
+                    required={formData.storeType === "independent"}
                     data-1p-ignore
                     autoComplete="off"
-                    placeholder="e.g. 123 Fake Street or 41 West 47th Street"
+                    placeholder={
+                      formData.storeType === "chain"
+                        ? "Optional — leave blank for brand-wide bookmarks"
+                        : "e.g. 123 Fake Street or 41 West 47th Street"
+                    }
                     value={loc.streetAddress}
                     onChange={(e) => updateLocation(index, { streetAddress: e.target.value })}
                     className="w-full px-3 py-1.5 text-xs bg-white border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none font-serif"
@@ -826,6 +940,7 @@ export function BookstoreDetailEditor({
           ))}
         </div>
       </section>
+      )}
 
       {/* 3. Archival Photos, Storefront Hero & Press Clippings */}
       <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-6">

@@ -21,6 +21,7 @@ import { eq, asc, desc, gt, and, ne, inArray } from "drizzle-orm";
 import { autoSyncStorefronts } from "@/lib/utils/storefront-sync";
 import { compareBookstoresAlphabetically } from "@/lib/utils/sorting";
 import { computeMissingUSStates, MissingUSStatesResult } from "@/lib/utils/us-states";
+import { normalizeStoreType } from "@/lib/utils/store-type";
 
 let dbInitPromise: Promise<void> | null = null;
 export async function ensureDb() {
@@ -212,6 +213,10 @@ export async function getMissingUSStates(): Promise<MissingUSStatesResult> {
 
   for (const store of allStores) {
     if (!representedStoreIds.has(store.id)) continue;
+    const storeType = normalizeStoreType(store.storeType);
+    // Exclude online-only stores and brand-wide national chains without a specific city
+    if (storeType === "online") continue;
+    if (storeType === "chain" && !(store.city || "").trim()) continue;
     const country = (store.country || "").trim().toLowerCase();
     const isUS =
       !country ||
@@ -384,9 +389,9 @@ export async function getFilterOptions(): Promise<{
 }> {
   await ensureDb();
   const allStores = await db.select().from(bookstores);
-  const cities = Array.from(new Set(allStores.map((s) => s.city))).filter(Boolean).sort();
-  const states = Array.from(new Set(allStores.map((s) => s.stateProvince))).filter(Boolean).sort() as string[];
-  const countries = Array.from(new Set(allStores.map((s) => s.country))).filter(Boolean).sort();
+  const cities = Array.from(new Set(allStores.map((s) => (s.city || "").trim()))).filter(Boolean).sort();
+  const states = Array.from(new Set(allStores.map((s) => (s.stateProvince || "").trim()))).filter(Boolean).sort();
+  const countries = Array.from(new Set(allStores.map((s) => (s.country || "").trim()))).filter(Boolean).sort();
 
   const specialtiesSet = new Set<string>();
   for (const store of allStores) {
