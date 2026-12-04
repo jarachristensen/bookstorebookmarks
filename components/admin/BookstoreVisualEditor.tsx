@@ -78,9 +78,16 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
   const [historicalBlurb, setHistoricalBlurb] = useState(initialData.historicalBlurb || "");
   const [isEditingBlurb, setIsEditingBlurb] = useState(false);
 
-  // Chain & Flagship Network State
+  // Multi-Location / Sister Stores State
   const [isFlagship, setIsFlagship] = useState(initialData.isFlagship ?? false);
   const [flagshipId, setFlagshipId] = useState(initialData.flagshipId || "");
+  const [multiLocationMode, setMultiLocationMode] = useState<"single" | "flagship" | "branch">(
+    initialData.flagshipId
+      ? "branch"
+      : initialData.isFlagship
+        ? "flagship"
+        : "single"
+  );
   const [chainName, setChainName] = useState(initialData.chainName || "");
   const [branchLabel, setBranchLabel] = useState(initialData.branchLabel || "");
   const [allStores, setAllStores] = useState<BookstoreWithDetails[]>([]);
@@ -96,23 +103,13 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
       .catch((err) => console.error("Error fetching bookstores in visual editor:", err));
   }, []);
 
-  // Multi-location Relocation Modeling
+  // Address & Relocation History Modeling (strictly physical addresses for THIS store)
   const getInitialLocations = (): BookstoreLocation[] => {
     if (initialData.locations) {
       try {
         const parsed = JSON.parse(initialData.locations);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((loc, idx) => {
-            if (
-              idx === 0 &&
-              (!loc.label ||
-                loc.label === "1st Location" ||
-                loc.label === "1st Location (Original)")
-            ) {
-              return { ...loc, label: "1st Location (Flagship)" };
-            }
-            return loc;
-          });
+          return parsed;
         }
       } catch {}
     }
@@ -120,7 +117,7 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
       return [
         {
           id: `loc-init-1`,
-          label: "1st Location (Flagship)",
+          label: "Original Address",
           streetAddress: initialData.streetAddress,
           city: initialData.city,
           stateProvince: initialData.stateProvince || "",
@@ -134,7 +131,7 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
     return [
       {
         id: `loc-init-1`,
-        label: "1st Location (Flagship)",
+        label: "Original Address",
         streetAddress: "",
         city: initialData.city || "",
         stateProvince: initialData.stateProvince || "",
@@ -148,17 +145,16 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
 
   const [locations, setLocations] = useState<BookstoreLocation[]>(getInitialLocations());
 
-  const addLocation = (isBranch = false) => {
+  const addLocation = () => {
     const nextIndex = locations.length + 1;
-    const label = isBranch
-      ? `Branch / New Location`
-      : nextIndex === 2
-      ? "2nd Location (Relocated)"
-      : nextIndex === 3
-      ? "3rd Location (Relocated)"
-      : nextIndex === 4
-      ? "4th Location (Relocated)"
-      : `${nextIndex}th Location`;
+    const label =
+      nextIndex === 2
+        ? "2nd Address (Relocated)"
+        : nextIndex === 3
+        ? "3rd Address (Relocated)"
+        : nextIndex === 4
+        ? "4th Address (Relocated)"
+        : `${nextIndex}th Address (Relocated)`;
 
     setLocations([
       ...locations,
@@ -170,8 +166,8 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
         stateProvince: stateProvince,
         country: country,
         yearsActive: "",
-        isMovedFrom: !isBranch,
-        isCurrent: isBranch || isStillOperating,
+        isMovedFrom: false,
+        isCurrent: isStillOperating,
       },
     ]);
   };
@@ -1008,133 +1004,195 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
         </div>
       </div>
 
-      {/* 2.3 Chain Bookstore & Flagship Network */}
-      <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-6">
+      {/* 2.3 Multi-Location / Sister Stores */}
+      {storeType !== "online" && (
+      <section className="p-6 sm:p-8 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E8E2D5]">
           <div className="space-y-1">
             <h2 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
               <Network className="w-4 h-4 text-[#2563EB]" />
-              <span>Chain Bookstore &amp; Flagship Network</span>
+              <span>Multi-Location / Sister Stores</span>
             </h2>
             <p className="text-xs font-serif text-stone-500">
-              Configure flagship and branch relationships. Each branch listing has its own storefront diecut image and bookmarks while linking back to the flagship parent store.
+              Each sister or branch storefront has its own bookstore page. Link them together into one family here.
             </p>
           </div>
 
-          {isFlagship && (
+          {multiLocationMode === "flagship" && (
             <Link
               href={`/admin/bookstores/new?flagshipId=${initialData.id}&chainName=${encodeURIComponent(chainName || name)}&storeType=${storeType}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200 hover:bg-blue-100 text-xs font-serif font-bold transition-all shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Branch Store</span>
+              <span>+ Add Sister / Branch Store</span>
             </Link>
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {!flagshipId ? (
-            <div className="sm:col-span-3 p-4 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-serif font-bold text-stone-900">
-                    1st Location is Flagship Store
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#2563EB] text-white">
-                    Combined
-                  </span>
-                </div>
-                <p className="text-[11px] font-sans text-stone-600">
-                  The 1st location (founding address in Historic Locations below) serves as this bookstore&apos;s primary flagship storefront.
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="sm:col-span-3 p-4 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-serif font-bold text-stone-900">
-                    Branch Store Location
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F59E0B] text-white">
-                    Branch
-                  </span>
-                </div>
-                <p className="text-[11px] font-sans text-stone-600">
-                  This bookstore is an affiliated branch location linked to its parent flagship store.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              CHAIN / BRAND NAME (OPTIONAL)
-            </label>
-            <input
-              type="text"
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. Borders Book Shop"
-              value={chainName}
-              onChange={(e) => setChainName(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              BRANCH DESCRIPTOR / SUBTITLE
-            </label>
-            <input
-              type="text"
-              data-1p-ignore
-              autoComplete="off"
-              placeholder="e.g. Ann Arbor Flagship, Chestnut Hill, State St."
-              value={branchLabel}
-              onChange={(e) => setBranchLabel(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-mono text-stone-600 mb-1">
-              PARENT FLAGSHIP BOOKSTORE (OPTIONAL)
-            </label>
-            <select
-              value={flagshipId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                const parentStore = allStores.find((s) => s.id === nextId);
-                setFlagshipId(nextId);
-                setIsFlagship(!nextId);
-                if (parentStore && normalizeStoreType(parentStore.storeType) === "chain") {
-                  setStoreType("chain");
-                }
-                if (nextId) {
-                  if (branchLabel === "1st Location (Flagship)" || branchLabel === "Flagship Location") {
-                    setBranchLabel("Branch Location");
+        {/* 3-Mode Selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                id: "single",
+                title: "Single Store",
+                desc: "Standalone bookstore with no separate sister or branch locations.",
+              },
+              {
+                id: "flagship",
+                title: "Flagship / Original Store",
+                desc: "Primary location that other sister or branch stores link back to.",
+              },
+              {
+                id: "branch",
+                title: "Sister / Branch Store",
+                desc: "A sibling or branch location linked to a parent flagship store.",
+              },
+            ] as const
+          ).map((opt) => {
+            const active = multiLocationMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setMultiLocationMode(opt.id);
+                  if (opt.id === "single") {
+                    setIsFlagship(false);
+                    setFlagshipId("");
+                    setBranchLabel("");
+                    setChainName("");
+                  } else if (opt.id === "flagship") {
+                    setIsFlagship(true);
+                    setFlagshipId("");
+                    if (!branchLabel) setBranchLabel("Flagship Store");
+                  } else {
+                    setIsFlagship(false);
+                    if (branchLabel === "Flagship Store" || branchLabel === "1st Location (Flagship)") {
+                      setBranchLabel("");
+                    }
                   }
-                } else {
-                  setBranchLabel("1st Location (Flagship)");
-                }
-              }}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
-            >
-              <option value="">(None / Independent Single Bookstore)</option>
-              {allStores
-                .filter((s) => s.id !== initialData.id)
-                .map((store) => (
-                  <option key={store.id} value={store.id}>
-                    {store.name} — {store.city}{store.stateProvince ? `, ${store.stateProvince}` : ""} {store.isFlagship ? "★ (Flagship)" : ""}
-                  </option>
-                ))}
-            </select>
-          </div>
+                }}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  active
+                    ? opt.id === "branch"
+                      ? "bg-amber-50/80 border-[#F59E0B] ring-1 ring-[#F59E0B]/20"
+                      : "bg-blue-50/80 border-[#2563EB] ring-1 ring-[#2563EB]/20"
+                    : "bg-[#FAF8F5] border-[#E8E2D5] hover:border-stone-400"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-serif font-bold text-stone-900">{opt.title}</span>
+                  {active && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-white uppercase ${
+                        opt.id === "branch" ? "bg-[#F59E0B]" : "bg-[#2563EB]"
+                      }`}
+                    >
+                      Active
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] font-sans text-stone-500 mt-1 leading-snug">{opt.desc}</p>
+              </button>
+            );
+          })}
         </div>
-      </section>
 
-      {/* 2.5 Historic Locations & Relocations Editor */}
+        {/* Flagship Family Name */}
+        {multiLocationMode === "flagship" && (
+          <div className="p-4 rounded-xl bg-blue-50/40 border border-blue-200/80 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                FAMILY / BRAND NAME (OPTIONAL)
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="e.g. Pegasus Books, Green Apple Books, Borders"
+                value={chainName}
+                onChange={(e) => setChainName(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+              />
+            </div>
+            <div className="flex items-center text-xs font-serif text-stone-600">
+              Click &ldquo;+ Add Sister / Branch Store&rdquo; above to add a linked sister location, or link an existing bookstore to this flagship.
+            </div>
+          </div>
+        )}
+
+        {/* Sister / Branch Details */}
+        {multiLocationMode === "branch" && (
+          <div className="p-4 rounded-xl bg-amber-50/40 border border-amber-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-mono font-bold text-stone-700 mb-1">
+                PARENT FLAGSHIP STORE *
+              </label>
+              <select
+                value={flagshipId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  const parentStore = allStores.find((s) => s.id === nextId);
+                  setFlagshipId(nextId);
+                  setIsFlagship(false);
+                  if (parentStore && normalizeStoreType(parentStore.storeType) === "chain") {
+                    setStoreType("chain");
+                  }
+                  if (parentStore && !chainName) {
+                    setChainName(parentStore.chainName || parentStore.name);
+                  }
+                }}
+                className="w-full px-3 py-2 text-sm bg-white border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30 font-serif"
+              >
+                <option value="">— Select Parent Flagship Store —</option>
+                {allStores
+                  .filter((s) => s.id !== initialData.id)
+                  .map((store) => (
+                    <option key={store.id} value={store.id}>
+                      {store.name}
+                      {store.city ? ` — ${store.city}` : ""}
+                      {store.stateProvince ? `, ${store.stateProvince}` : ""} {store.isFlagship ? "★ (Flagship)" : ""}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                LOCATION LABEL / SUBTITLE
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="e.g. College Ave, Downtown Berkeley, State St."
+                value={branchLabel}
+                onChange={(e) => setBranchLabel(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30 font-serif"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono text-stone-600 mb-1">
+                FAMILY / BRAND NAME (OPTIONAL)
+              </label>
+              <input
+                type="text"
+                data-1p-ignore
+                autoComplete="off"
+                placeholder="e.g. Pegasus Books, Borders"
+                value={chainName}
+                onChange={(e) => setChainName(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/30 font-serif"
+              />
+            </div>
+          </div>
+        )}
+      </section>
+      )}
+
+      {/* 2.5 Address & Relocation History Editor */}
       {storeType === "online" ? (
         <section className="p-5 sm:p-6 rounded-2xl bg-[#2563EB]/5 border border-[#2563EB]/20 flex items-start gap-3">
           <Globe className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
@@ -1153,10 +1211,10 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
           <div className="space-y-1">
             <h2 className="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#F43F7A]" />
-              <span>Historic Locations &amp; Relocation Journey</span>
+              <span>Address &amp; Relocation History</span>
             </h2>
             <p className="text-xs font-serif text-stone-500">
-              Model the original founding address, relocations over the decades, or secondary branch storefronts.
+              Track physical addresses for this bookstore over time if it moved. (For separate sister or branch stores, use Multi-Location / Sister Stores above.)
             </p>
           </div>
 
@@ -1165,21 +1223,11 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => addLocation(false)}
+              onClick={() => addLocation()}
               className="gap-1.5 text-xs border-[#F43F7A]/30 text-[#F43F7A] hover:bg-[#F43F7A]/10"
             >
               <PlusCircle className="w-3.5 h-3.5" />
               <span>+ Add Relocated Address</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => addLocation(true)}
-              className="gap-1.5 text-xs text-stone-700 hover:text-stone-900 border-[#E8E2D5]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Branch Location</span>
             </Button>
           </div>
         </div>
@@ -1196,11 +1244,6 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
                   <span className="w-6 h-6 rounded-full bg-[#F43F7A]/10 text-[#F43F7A] flex items-center justify-center font-mono text-xs font-bold">
                     {idx + 1}
                   </span>
-                  {!flagshipId && idx === 0 && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#2563EB] text-white">
-                      Flagship Store
-                    </span>
-                  )}
                   <input
                     type="text"
                     value={loc.label}

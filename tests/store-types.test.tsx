@@ -476,12 +476,12 @@ describe("Database Persistence & Missing US States Exclusion", () => {
       },
     });
 
-    // Existing branch and synced location branch MUST both now be "chain"
+    // Existing branch MUST now be "chain", while relocated address in `locations` MUST NOT spawn a duplicate store
     const updatedExistingBranch = await getBookstoreById(existingBranchId);
     expect(updatedExistingBranch?.storeType).toBe("chain");
 
-    const syncedBranch = await getBookstoreById(syncedLocBranchId);
-    expect(syncedBranch?.storeType).toBe("chain");
+    const rogueLocStore = await getBookstoreById(syncedLocBranchId);
+    expect(rogueLocStore).toBeNull();
 
     // 3. Create a brand-new follow-up branch linked to the National Chain flagship without specifying storeType
     await saveBookstoreDossier({

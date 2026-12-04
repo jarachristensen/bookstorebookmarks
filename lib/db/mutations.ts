@@ -252,7 +252,12 @@ export async function bulkUpdateNonBookstoreBookmarks(
 
 
 /**
- * Synchronize secondary/branch locations as bookstore entries linked to the flagship.
+ * Propagate National Chain status from a flagship to its linked sister/branch stores
+ * and clean up any legacy redundant 1st-location duplicate branch records.
+ *
+ * NOTE: Physical addresses in `bookstore.locations` represent relocations of THIS store
+ * only and never silently auto-create separate bookstore records. Sister/branch stores
+ * are always created explicitly as their own bookstore records and linked via `flagshipId`.
  */
 export async function syncBranchBookstores(
   flagshipId: string,
@@ -280,77 +285,7 @@ export async function syncBranchBookstores(
       .where(eq(bookstores.flagshipId, flagshipId));
   }
 
-  if (!bookstoreData.isFlagship || !Array.isArray(bookstoreData.locations)) {
-    return;
-  }
-
-  const validBranchIds = new Set<string>();
-
-  for (const [idx, loc] of bookstoreData.locations.entries()) {
-    // Location 0 is the primary / 1st location (Flagship) of this bookstore itself; NEVER a separate branch store!
-    if (idx === 0) continue;
-
-    // Any location labeled as 1st location, original, or flagship is the flagship store itself
-    if (loc.label && /1st\s*location|first\s*location|flagship|original\s*location/i.test(loc.label)) {
-      continue;
-    }
-
-    // Historical relocations (addresses moved from) are address history, not a secondary branch store
-    if (loc.isMovedFrom) {
-      continue;
-    }
-
-    const branchId =
-      loc.id && !loc.id.startsWith("loc-")
-        ? loc.id
-        : generateSlug(`${bookstoreData.name}-${loc.label || "branch"}-${loc.city || bookstoreData.city || "store"}`);
-
-    if (branchId === flagshipId) continue;
-
-    validBranchIds.add(branchId);
-
-    const branchCity =
-      inheritedStoreType === "chain"
-        ? (loc.city || bookstoreData.city || "").trim()
-        : (loc.city || bookstoreData.city || "Unknown City").trim();
-
-    const branchValues = {
-      id: branchId,
-      name: `${bookstoreData.name}${loc.label ? ` (${loc.label})` : ""}`,
-      storeType: inheritedStoreType,
-      city: branchCity,
-      stateProvince: loc.stateProvince || bookstoreData.stateProvince || null,
-      country: loc.country || bookstoreData.country || "United States",
-      streetAddress: loc.streetAddress || null,
-      isFlagship: false,
-      flagshipId: flagshipId,
-      chainName: bookstoreData.chainName || bookstoreData.name,
-      branchLabel: loc.label || "Branch Location",
-      yearOpened: Number(bookstoreData.yearOpened) || 1900,
-      yearClosed: loc.isCurrent ? null : (bookstoreData.yearClosed ? Number(bookstoreData.yearClosed) : null),
-      isStillOperating: Boolean(loc.isCurrent),
-      historicalBlurb: `Branch location of ${bookstoreData.name}.`,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    await db.insert(bookstores).values(branchValues).onConflictDoUpdate({
-      target: bookstores.id,
-      set: {
-        storeType: branchValues.storeType,
-        city: branchValues.city,
-        stateProvince: branchValues.stateProvince,
-        country: branchValues.country,
-        streetAddress: branchValues.streetAddress,
-        branchLabel: branchValues.branchLabel,
-        yearClosed: branchValues.yearClosed,
-        isStillOperating: branchValues.isStillOperating,
-        updatedAt: now,
-      },
-    });
-  }
-
-  // Clean up any obsolete/accidental duplicate 1st-location branch entries
+  // Clean up any obsolete/accidental legacy duplicate 1st-location branch entries
   try {
     const existingBranches = await db.select().from(bookstores).where(eq(bookstores.flagshipId, flagshipId));
     for (const b of existingBranches) {
