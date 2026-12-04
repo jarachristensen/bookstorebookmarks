@@ -37,6 +37,8 @@ export const bookstores = sqliteTable("bookstores", {
   isFlagship: integer("is_flagship", { mode: "boolean" }).default(false),
   flagshipId: text("flagship_id"), // parent flagship bookstore ID if this is a branch
   storeType: text("store_type").notNull().default("independent"), // 'independent' | 'chain' | 'online'
+  formerNames: text("former_names"), // e.g. "Smith's Used Books (1982–1998)"
+  predecessorId: text("predecessor_id"), // previous bookstore in this space/lineage
   chainName: text("chain_name"), // brand or chain group name (e.g. "Borders Book Shop")
   branchLabel: text("branch_label"), // e.g. "Ann Arbor Flagship", "Chestnut Hill Branch"
   yearOpened: integer("year_opened").notNull(),

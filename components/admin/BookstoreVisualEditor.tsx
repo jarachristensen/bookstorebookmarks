@@ -65,6 +65,8 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
   const [storeType, setStoreType] = useState<StoreType>(
     normalizeStoreType(initialData.storeType)
   );
+  const [formerNames, setFormerNames] = useState(initialData.formerNames || "");
+  const [predecessorId, setPredecessorId] = useState(initialData.predecessorId || "");
   const [city, setCity] = useState(initialData.city);
   const [stateProvince, setStateProvince] = useState(initialData.stateProvince || "");
   const [country, setCountry] = useState(initialData.country || "United States");
@@ -745,6 +747,8 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
           id: initialData.id,
           name: name.trim(),
           storeType,
+          formerNames: formerNames.trim() || null,
+          predecessorId: predecessorId || null,
           city: isOnline ? "" : (primaryLoc?.city?.trim() || city.trim()),
           stateProvince: isOnline
             ? null
@@ -962,6 +966,44 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
                 className="w-full px-3 py-1.5 text-xs font-mono bg-[#FAF8F5] border border-[#E8E2D5] rounded-xl text-stone-900 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Name Changes & Bookstore Lineage */}
+        <div className="pt-4 border-t border-[#E8E2D5] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+              Formerly Known As (Previous Name / Alias)
+            </label>
+            <input
+              type="text"
+              value={formerNames}
+              onChange={(e) => setFormerNames(e.target.value)}
+              placeholder="e.g. Smith's Used Books (1982–1998)"
+              className="w-full px-3 py-1.5 text-xs font-serif bg-[#FAF8F5] border border-[#E8E2D5] rounded-xl text-stone-900 focus:outline-none focus:border-[#2563EB]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-mono uppercase tracking-wider text-stone-500 mb-1">
+              Preceded By (Previous Bookstore in This Space)
+            </label>
+            <select
+              value={predecessorId}
+              onChange={(e) => setPredecessorId(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs font-serif bg-[#FAF8F5] border border-[#E8E2D5] rounded-xl text-stone-900 focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="">— None (No Previous Bookstore Linked) —</option>
+              {allStores
+                .filter((s) => s.id !== initialData.id)
+                .map((store) => (
+                  <option key={store.id} value={store.id}>
+                    {store.name}
+                    {store.city ? ` — ${store.city}` : ""}
+                    {store.stateProvince ? `, ${store.stateProvince}` : ""} ({store.yearOpened}–{store.isStillOperating ? "Present" : store.yearClosed || "Closed"})
+                  </option>
+                ))}
+            </select>
           </div>
         </div>
       </div>

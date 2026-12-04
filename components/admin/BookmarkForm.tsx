@@ -64,6 +64,8 @@ export interface BookmarkFormData {
     id?: string;
     name: string;
     storeType?: StoreType;
+    formerNames?: string;
+    predecessorId?: string;
     city: string;
     stateProvince: string;
     country: string;
@@ -136,6 +138,8 @@ export function BookmarkForm({
         id: "",
         name: "",
         storeType: "independent",
+        formerNames: "",
+        predecessorId: "",
         city: "",
         stateProvince: "",
         country: "United States",
@@ -206,6 +210,8 @@ export function BookmarkForm({
         id: found.id,
         name: found.name,
         storeType: normalizeStoreType(found.storeType),
+        formerNames: found.formerNames || "",
+        predecessorId: found.predecessorId || "",
         city: found.city,
         stateProvince: found.stateProvince || "",
         country: found.country,
@@ -916,6 +922,8 @@ export function BookmarkForm({
                     bookstore: {
                       name: "",
                       storeType: "independent",
+                      formerNames: "",
+                      predecessorId: "",
                       city: "",
                       stateProvince: "",
                       country: "United States",
@@ -1085,6 +1093,7 @@ export function BookmarkForm({
                     if (!q) return true;
                     return (
                       s.name?.toLowerCase().includes(q) ||
+                      (s.formerNames && s.formerNames.toLowerCase().includes(q)) ||
                       s.city?.toLowerCase().includes(q) ||
                       (s.stateProvince && s.stateProvince.toLowerCase().includes(q)) ||
                       (s.streetAddress && s.streetAddress.toLowerCase().includes(q))

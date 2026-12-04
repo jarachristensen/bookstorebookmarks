@@ -48,6 +48,8 @@ export interface FullBookmarkInput {
     id?: string;
     name: string;
     storeType?: StoreType | string | null;
+    formerNames?: string | null;
+    predecessorId?: string | null;
     city?: string;
     stateProvince?: string | null;
     country?: string;
@@ -86,6 +88,8 @@ export interface BookstoreDossierInput {
     id: string;
     name: string;
     storeType?: StoreType | string | null;
+    formerNames?: string | null;
+    predecessorId?: string | null;
     city?: string;
     stateProvince?: string | null;
     country?: string;
@@ -416,10 +420,22 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
         ? rawCity
         : rawCity || "Unknown City";
 
+  const resolvedPredecessorId =
+    data.bookstore.predecessorId !== undefined
+      ? (data.bookstore.predecessorId?.trim() && data.bookstore.predecessorId.trim() !== bookstoreId
+          ? data.bookstore.predecessorId.trim()
+          : null)
+      : (existingStore?.predecessorId ?? null);
+
   const bookstoreValues = {
     id: bookstoreId,
     name: data.bookstore.name || existingStore?.name || "Independent Bookstore",
     storeType: resolvedStoreType,
+    formerNames:
+      data.bookstore.formerNames !== undefined
+        ? (data.bookstore.formerNames?.trim() || null)
+        : (existingStore?.formerNames ?? null),
+    predecessorId: resolvedPredecessorId,
     city: resolvedCity,
     stateProvince:
       resolvedStoreType === "online"
@@ -626,10 +642,22 @@ export async function saveBookstoreDossier(data: BookstoreDossierInput): Promise
         ? rawCity
         : rawCity || "Unknown City";
 
+  const resolvedPredecessorId =
+    data.bookstore.predecessorId !== undefined
+      ? (data.bookstore.predecessorId?.trim() && data.bookstore.predecessorId.trim() !== bookstoreId
+          ? data.bookstore.predecessorId.trim()
+          : null)
+      : (existingStore?.predecessorId ?? null);
+
   const bookstoreValues = {
     id: bookstoreId,
     name: data.bookstore.name || existingStore?.name || "Independent Bookstore",
     storeType: resolvedStoreType,
+    formerNames:
+      data.bookstore.formerNames !== undefined
+        ? (data.bookstore.formerNames?.trim() || null)
+        : (existingStore?.formerNames ?? null),
+    predecessorId: resolvedPredecessorId,
     city: resolvedCity,
     stateProvince:
       resolvedStoreType === "online"

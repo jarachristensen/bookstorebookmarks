@@ -137,13 +137,14 @@ export function ExhibitGalleryClient({
         const q = search.toLowerCase().trim();
         const matchTitle = bm.title.toLowerCase().includes(q);
         const matchStore = store?.name.toLowerCase().includes(q);
+        const matchFormerNames = store?.formerNames?.toLowerCase().includes(q);
         const matchCity = store?.city?.toLowerCase().includes(q);
         const matchState = store?.stateProvince?.toLowerCase().includes(q);
         const matchCountry = store?.country?.toLowerCase().includes(q);
         const matchNotes = bm.acquisitionNotes?.toLowerCase().includes(q);
         const matchTrivia = store?.historicalBlurb?.toLowerCase().includes(q);
 
-        if (!matchTitle && !matchStore && !matchCity && !matchState && !matchCountry && !matchNotes && !matchTrivia) {
+        if (!matchTitle && !matchStore && !matchFormerNames && !matchCity && !matchState && !matchCountry && !matchNotes && !matchTrivia) {
           return false;
         }
       }

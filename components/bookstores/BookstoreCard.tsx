@@ -74,6 +74,11 @@ export function BookstoreCard({ store, availableStorefronts, priority = false }:
             <h3 className="font-serif text-base sm:text-lg font-bold text-stone-900 leading-snug line-clamp-2 group-hover:text-[#F43F7A] transition-colors">
               {store.name}
             </h3>
+            {store.formerNames && (
+              <p className="text-[11px] font-serif italic text-stone-500 line-clamp-1 mt-0.5">
+                Formerly: {store.formerNames}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-1 mt-1">
               {storeType === "chain" && (
                 <span className="inline-block px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider uppercase bg-amber-100 text-amber-900 border border-amber-300">

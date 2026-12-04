@@ -129,6 +129,8 @@ export function BookstoreDetailEditor({
     id: initialData?.id || "",
     name: initialData?.name || "",
     storeType: normalizeStoreType(initialData?.storeType || paramStoreType) as StoreType,
+    formerNames: initialData?.formerNames || "",
+    predecessorId: initialData?.predecessorId || "",
     city: initialData?.city || "",
     stateProvince: initialData?.stateProvince || "",
     country: initialData?.country || "United States",
@@ -248,6 +250,8 @@ export function BookstoreDetailEditor({
           id: formData.id || undefined,
           name: formData.name,
           storeType: formData.storeType,
+          formerNames: formData.formerNames.trim() || null,
+          predecessorId: formData.predecessorId || null,
           city: isOnline ? "" : (primaryLoc?.city?.trim() || formData.city.trim()),
           stateProvince: isOnline
             ? null
@@ -583,6 +587,52 @@ export function BookstoreDetailEditor({
             >
               Bookstore is Still Operating Today
             </label>
+          </div>
+        </div>
+
+        {/* Name Changes & Bookstore Lineage */}
+        <div className="pt-4 border-t border-[#E8E2D5] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-mono text-stone-600 mb-1">
+              FORMERLY KNOWN AS (SAME-OWNER RENAME / ALIAS)
+            </label>
+            <input
+              type="text"
+              data-1p-ignore
+              autoComplete="off"
+              placeholder="e.g. Smith's Used Books (1982–1998)"
+              value={formData.formerNames}
+              onChange={(e) => setFormData({ ...formData, formerNames: e.target.value })}
+              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+            />
+            <p className="text-[11px] font-sans text-stone-500 mt-1">
+              Searchable on the Home Page &amp; Directory so older bookmarks under a previous name still lead here.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono text-stone-600 mb-1">
+              PRECEDED BY (SOLD &amp; RENAMED LINEAGE — OPTIONAL)
+            </label>
+            <select
+              value={formData.predecessorId}
+              onChange={(e) => setFormData({ ...formData, predecessorId: e.target.value })}
+              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 font-serif"
+            >
+              <option value="">— None (No Previous Bookstore Linked) —</option>
+              {allStores
+                .filter((s) => s.id !== formData.id)
+                .map((store) => (
+                  <option key={store.id} value={store.id}>
+                    {store.name}
+                    {store.city ? ` — ${store.city}` : ""}
+                    {store.stateProvince ? `, ${store.stateProvince}` : ""} ({store.yearOpened}–{store.isStillOperating ? "Present" : store.yearClosed || "Closed"})
+                  </option>
+                ))}
+            </select>
+            <p className="text-[11px] font-sans text-stone-500 mt-1">
+              Automatically links both pages with &ldquo;Preceded by&rdquo; and &ldquo;Succeeded by&rdquo; banners.
+            </p>
           </div>
         </div>
       </section>

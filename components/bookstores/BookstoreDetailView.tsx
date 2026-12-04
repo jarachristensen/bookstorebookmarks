@@ -27,6 +27,8 @@ import {
   Building2,
   ZoomIn,
   Globe,
+  History,
+  ArrowRight,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { marked } from "marked";
@@ -178,6 +180,68 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
         </div>
       )}
 
+      {/* Bookstore Lineage Banner (Preceded By / Succeeded By when sold & renamed) */}
+      {(bookstore.predecessorStore || (bookstore.successorStores && bookstore.successorStores.length > 0)) && (
+        <div
+          data-testid="bookstore-lineage-banner"
+          className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-serif text-stone-700">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-stone-900 text-amber-200 uppercase tracking-wider">
+              <History className="w-3 h-3" />
+              <span>Bookstore Lineage</span>
+            </span>
+
+            {bookstore.predecessorStore && (
+              <Link
+                href={`/bookstores/${bookstore.predecessorStore.id}`}
+                className="inline-flex items-center gap-1.5 text-stone-800 hover:text-[#2563EB] transition-colors group"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-[#F43F7A] group-hover:-translate-x-0.5 transition-transform" />
+                <span>
+                  Formerly the site of{" "}
+                  <strong className="underline decoration-[#E8E2D5] group-hover:decoration-[#2563EB]">
+                    {bookstore.predecessorStore.name}
+                  </strong>
+                  <span className="font-mono text-[11px] text-stone-500 ml-1">
+                    ({bookstore.predecessorStore.yearOpened}–
+                    {bookstore.predecessorStore.isStillOperating
+                      ? "Present"
+                      : bookstore.predecessorStore.yearClosed || "Closed"}
+                    )
+                  </span>
+                </span>
+              </Link>
+            )}
+
+            {bookstore.predecessorStore &&
+              bookstore.successorStores &&
+              bookstore.successorStores.length > 0 && (
+                <span className="text-stone-300 hidden sm:inline">·</span>
+              )}
+
+            {bookstore.successorStores?.map((succ) => (
+              <Link
+                key={succ.id}
+                href={`/bookstores/${succ.id}`}
+                className="inline-flex items-center gap-1.5 text-stone-800 hover:text-[#2563EB] transition-colors group"
+              >
+                <span>
+                  Succeeded by{" "}
+                  <strong className="underline decoration-[#E8E2D5] group-hover:decoration-[#2563EB]">
+                    {succ.name}
+                  </strong>
+                  <span className="font-mono text-[11px] text-stone-500 ml-1">
+                    ({succ.yearOpened}–{succ.isStillOperating ? "Present" : succ.yearClosed || "Closed"})
+                  </span>
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#10B981] group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 2. Clean Bookstore Header Title & Metadata */}
       <div className="space-y-3">
         <div className="flex flex-col md:flex-row md:items-baseline justify-between gap-4">
@@ -251,6 +315,12 @@ export function BookstoreDetailView({ bookstore, availableStorefronts }: Booksto
             )}
           </div>
         </div>
+
+        {bookstore.formerNames && (
+          <p className="text-sm font-serif italic text-stone-600">
+            Formerly known as <span className="font-medium text-stone-800">{bookstore.formerNames}</span>
+          </p>
+        )}
 
         {/* Full-width divider */}
         <hr className="border-[#E8E2D5]" />

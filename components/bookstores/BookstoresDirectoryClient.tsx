@@ -128,6 +128,7 @@ export function BookstoresDirectoryClient({
       if (searching) {
         const q = search.toLowerCase().trim();
         const matchesName = store.name.toLowerCase().includes(q);
+        const matchesFormerNames = store.formerNames?.toLowerCase().includes(q);
         const matchesCity = (store.city || "").toLowerCase().includes(q);
         const matchesState = store.stateProvince?.toLowerCase().includes(q);
         const matchesCountry = store.country?.toLowerCase().includes(q);
@@ -137,6 +138,7 @@ export function BookstoresDirectoryClient({
         const matchesBranch = store.branchLabel?.toLowerCase().includes(q);
         return (
           matchesName ||
+          matchesFormerNames ||
           matchesCity ||
           matchesState ||
           matchesCountry ||

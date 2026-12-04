@@ -85,6 +85,8 @@ export type BookstoreWithDetails = Bookstore & {
   archivalMedia: ArchivalMedia[];
   flagshipStore?: (Bookstore & { archivalMedia?: ArchivalMedia[] }) | null;
   branches?: (Bookstore & { archivalMedia?: ArchivalMedia[] })[];
+  predecessorStore?: Bookstore | null;
+  successorStores?: Bookstore[];
 };
 
 /**
@@ -162,7 +164,8 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
       const accessionMatch = bm.accessionNo.toLowerCase().includes(q);
       const materialMatch = bm.material.toLowerCase().includes(q);
       const storeNameMatch = bm.bookstore?.name.toLowerCase().includes(q);
-      const cityMatch = bm.bookstore?.city.toLowerCase().includes(q);
+      const formerNamesMatch = bm.bookstore?.formerNames?.toLowerCase().includes(q);
+      const cityMatch = bm.bookstore?.city?.toLowerCase().includes(q);
       const stateMatch = bm.bookstore?.stateProvince?.toLowerCase().includes(q);
       const countryMatch = bm.bookstore?.country?.toLowerCase().includes(q);
       const foundersMatch = bm.bookstore?.founders?.toLowerCase().includes(q);
@@ -174,6 +177,7 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
         accessionMatch ||
         materialMatch ||
         storeNameMatch ||
+        formerNamesMatch ||
         cityMatch ||
         stateMatch ||
         countryMatch ||
@@ -298,6 +302,8 @@ export async function getAllBookstores(): Promise<BookstoreWithDetails[]> {
     archivalMedia: allMedia.filter((m) => m.bookstoreId === store.id),
     flagshipStore: store.flagshipId ? storeMap.get(store.flagshipId) || null : null,
     branches: allStores.filter((s) => s.flagshipId === store.id),
+    predecessorStore: store.predecessorId ? storeMap.get(store.predecessorId) || null : null,
+    successorStores: allStores.filter((s) => s.predecessorId === store.id),
   }));
 }
 
@@ -368,12 +374,27 @@ export async function getBookstoreById(id: string): Promise<BookstoreWithDetails
     }));
   }
 
+  let predecessorStore: Bookstore | null = null;
+  if (store.predecessorId && store.predecessorId !== store.id) {
+    const pred = await db.query.bookstores.findFirst({
+      where: eq(bookstores.id, store.predecessorId),
+    });
+    predecessorStore = pred || null;
+  }
+
+  const successorStores = await db.query.bookstores.findMany({
+    where: and(eq(bookstores.predecessorId, id), ne(bookstores.id, id)),
+    orderBy: [asc(bookstores.yearOpened), asc(bookstores.name)],
+  });
+
   return {
     ...store,
     bookmarks: bms,
     archivalMedia: media,
     flagshipStore,
     branches: branches || [],
+    predecessorStore,
+    successorStores,
   };
 }
 

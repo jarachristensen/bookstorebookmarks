@@ -72,6 +72,8 @@ export default async function AdminEditBookmarkPage({
       id: store?.id,
       name: store?.name || "",
       storeType: normalizeStoreType(store?.storeType),
+      formerNames: store?.formerNames || "",
+      predecessorId: store?.predecessorId || "",
       city: store?.city || "",
       stateProvince: store?.stateProvince || "",
       country: store?.country || "United States",
