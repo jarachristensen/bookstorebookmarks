@@ -1,15 +1,17 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { EditablePartnersPage } from "@/components/pages/EditablePartnersPage";
 import { EditableAboutPage } from "@/components/pages/EditableAboutPage";
 import { EditableContactPage } from "@/components/pages/EditableContactPage";
 import { FormattedText } from "@/components/ui/FormattedText";
 
+let mockSearchParams = "edit=true";
+
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
   usePathname: () => "/partners",
-  useSearchParams: () => new URLSearchParams("edit=true"),
+  useSearchParams: () => new URLSearchParams(mockSearchParams),
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
@@ -31,6 +33,13 @@ describe("FormattedText Component", () => {
 });
 
 describe("Editable Pages in Curator Edit Mode", () => {
+  beforeEach(() => {
+    mockSearchParams = "edit=true";
+    try {
+      window.localStorage.clear();
+    } catch {}
+  });
+
   it("renders editable inputs and donor directory manager on Partners page when edit=true", () => {
     render(
       <EditablePartnersPage
@@ -61,6 +70,26 @@ describe("Editable Pages in Curator Edit Mode", () => {
     const input = screen.getByDisplayValue("Custom About Subtitle");
     expect(input).toBeDefined();
     expect(screen.getByText(/Save Changes/i)).toBeDefined();
+  });
+
+  it("renders About page in Flowing Risograph Zine read mode with interactive numbered FAQs", () => {
+    mockSearchParams = "";
+    const { container } = render(<EditableAboutPage />);
+
+    expect(container.querySelector(".riso-paper-flecks")).toBeTruthy();
+    expect(screen.getByText("The Ephemera of Reading")).toBeDefined();
+    expect(screen.getByText("Our Archival Mission")).toBeDefined();
+    expect(screen.getByText(/Follow @bookstorebookmarks/i)).toBeDefined();
+    expect(screen.getByText(/Browse Bookmark Bazaar/i)).toBeDefined();
+
+    // First FAQ item is open by default with numbered stamp
+    expect(screen.getByText("01")).toBeDefined();
+    expect(screen.getByText(/My name is Jara/i)).toBeDefined();
+
+    // Clicking second FAQ opens it and closes the first
+    fireEvent.click(screen.getByRole("button", { name: /What kind of bookmarks do you want/i }));
+    expect(screen.getByText(/Any bookstore bookmark\./i)).toBeDefined();
+    expect(screen.queryByText(/My name is Jara/i)).toBeNull();
   });
 
   it("renders editable inputs on Contact page when edit=true", () => {

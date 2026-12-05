@@ -16,7 +16,7 @@ export default async function AboutPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center">
+        <div className="min-h-screen riso-paper-flecks flex items-center justify-center">
           <p className="font-serif text-sm text-stone-500 animate-pulse">
             Loading About Archive...
           </p>

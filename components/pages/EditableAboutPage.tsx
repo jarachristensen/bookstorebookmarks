@@ -10,7 +10,7 @@ import { CuratorPageToolbar } from "@/components/admin/CuratorPageToolbar";
 import { FAQAccordion } from "@/components/ui/FAQAccordion";
 import { VisualTextarea } from "@/components/ui/VisualTextarea";
 import { FormattedText } from "@/components/ui/FormattedText";
-import { BookOpen, ArrowRight, Instagram, Edit3 } from "lucide-react";
+import { ArrowRight, Instagram } from "lucide-react";
 
 const DEFAULT_CONTENT = {
   hero_subtitle:
@@ -105,15 +105,42 @@ export function EditableAboutPage({
     }
   };
 
+  const cleanMissionBadge = (content.mission_title || "Our Archival Mission")
+    .replace(/:\s*$/, "")
+    .trim();
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
+    <div className="min-h-screen flex flex-col riso-paper-flecks text-[#18181B]">
+      {/* Hidden SVG Wobble Filter for Authentic Hand-Inked Risograph Edges */}
+      <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+        <defs>
+          <filter id="riso-edge-about" x="-6%" y="-6%" width="112%" height="112%">
+            <feTurbulence
+              type="turbulence"
+              baseFrequency="0.04"
+              numOctaves="2"
+              result="n"
+              seed="7"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="n"
+              scale="2"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       <Header />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        {/* Hero Banner Artwork */}
-        <section className="w-full flex flex-col items-center pb-6 border-b border-[#E8E2D5] space-y-4">
+      {/* Borderless Full-Width Flecked Paper Canvas (Option A: Flowing Risograph Zine) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 pb-24 space-y-8">
+        {/* 1. Hero Banner Artwork & Cerulean Italic Subtitle */}
+        <section className="w-full flex flex-col items-center space-y-4">
           <h1 className="sr-only">About the Archive — Keeping Our Place in Literary History</h1>
-          <div className="relative w-full max-w-3xl aspect-[1606/267] select-none">
+          <div className="relative w-full max-w-2xl aspect-[1606/267] select-none mx-auto">
             <Image
               src="/images/about-banner.png"
               alt="About The Bookstore Bookmark Archive"
@@ -134,37 +161,78 @@ export function EditableAboutPage({
               />
             </div>
           ) : (
-            <p className="font-serif text-base sm:text-lg text-stone-600 max-w-2xl text-center mx-auto leading-relaxed">
+            <p className="font-sans italic text-sm sm:text-base text-[#1276C8] max-w-2xl text-center mx-auto leading-relaxed">
               {content.hero_subtitle}
             </p>
           )}
         </section>
 
-        {/* Story & Essay */}
-        <section className="space-y-6 font-serif text-stone-700 leading-relaxed text-sm sm:text-base bg-white p-6 sm:p-10 rounded-2xl border border-[#E8E2D5] shadow-xs">
-          <div className="flex items-center gap-2 border-b border-[#E8E2D5] pb-3">
-            <BookOpen className="w-5 h-5 text-[#F43F7A]" />
+        {/* 2. Signature Looping Blue Ribbon + Green Knot + Pink Tassel Divider */}
+        <div className="flex items-center justify-center py-0.5 select-none" aria-hidden="true">
+          <svg
+            viewBox="0 0 760 56"
+            className="w-full max-w-2xl h-11 sm:h-12 overflow-visible"
+            style={{ filter: "url(#riso-edge-about)" }}
+          >
+            <path
+              d="M 10 30 Q 170 28, 310 28 C 365 28, 395 6, 368 6 C 340 6, 336 44, 388 38 C 445 31, 560 28, 690 29"
+              fill="none"
+              stroke="#2A8CE0"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 12 31.5 Q 172 29.5, 312 29.5 C 367 29.5, 397 7.5, 370 7.5 C 342 7.5, 338 45.5, 390 39.5 C 447 32.5, 562 29.5, 692 30.5"
+              fill="none"
+              stroke="#1276C8"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              opacity="0.5"
+            />
+            <rect
+              x="688"
+              y="24"
+              width="9"
+              height="11"
+              rx="2"
+              fill="#16B81A"
+              transform="rotate(-6 692 29)"
+            />
+            <path
+              d="M 697 26 C 712 18, 728 20, 742 24 M 697 29 C 714 27, 730 29, 746 31 M 697 32 C 712 35, 728 38, 740 39 M 697 27 C 710 23, 724 25, 738 28"
+              stroke="#F22C85"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </svg>
+        </div>
+
+        {/* 3. Flowing Editorial Story & Essay Directly on Flecked Paper */}
+        <section className="max-w-3xl mx-auto space-y-7 pt-2">
+          {/* Misregistered Risograph Title */}
+          <div className="text-center">
             {isEditing ? (
-              <div className="flex-1 space-y-1">
-                <label className="text-[10px] font-mono font-bold text-[#F43F7A] uppercase tracking-wider block">
+              <div className="text-left space-y-1">
+                <label className="text-[10px] font-mono font-bold text-[#F22C85] uppercase tracking-wider block">
                   Essay Title
                 </label>
                 <input
                   type="text"
                   value={content.essay_title}
                   onChange={(e) => handleChange("essay_title", e.target.value)}
-                  className="w-full p-2 font-serif text-xl sm:text-2xl font-bold text-stone-900 bg-[#FAF8F5] border border-dashed border-[#F43F7A]/40 rounded-lg focus:border-[#2563EB] focus:outline-hidden"
+                  className="w-full p-2.5 font-serif text-xl sm:text-2xl font-bold text-stone-900 bg-white/90 border border-dashed border-[#F22C85]/50 rounded-xl focus:border-[#1276C8] focus:outline-hidden"
                 />
               </div>
             ) : (
-              <h2 className="font-serif text-2xl font-bold text-stone-900">
+              <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight riso-banner-title">
                 {content.essay_title}
               </h2>
             )}
           </div>
 
           {isEditing ? (
-            <div className="space-y-4">
+            <div className="space-y-4 bg-white/80 p-5 sm:p-6 riso-card-organic border border-dashed border-[#DFD5C3]">
               <VisualTextarea
                 label="Essay Paragraph 1:"
                 value={content.essay_p1}
@@ -193,7 +261,7 @@ export function EditableAboutPage({
                 rows={2}
               />
 
-              <div className="pt-4 border-t border-[#E8E2D5] space-y-3">
+              <div className="pt-4 border-t border-dashed border-[#DFD5C3] space-y-3">
                 <div className="space-y-1">
                   <label className="text-[10px] font-mono font-bold text-stone-700 uppercase tracking-wider block">
                     Mission Section Title:
@@ -215,50 +283,109 @@ export function EditableAboutPage({
             </div>
           ) : (
             <>
-              <FormattedText text={content.essay_p1} />
-              <FormattedText text={content.essay_p2} />
-              <FormattedText text={content.essay_p3} />
+              {/* Editorial Essay Paragraphs */}
+              <div className="space-y-5 font-serif text-stone-800 text-base sm:text-[17px] leading-[1.8]">
+                <FormattedText text={content.essay_p1} className="riso-dropcap" />
+                <FormattedText text={content.essay_p2} />
+                <FormattedText text={content.essay_p3} />
+              </div>
 
+              {/* Hand-Inked Risograph Pull-Quote Slip */}
               {content.quote_callout && (
-                <div className="p-4 rounded-xl bg-[#FAF8F5] border-l-4 border-[#F43F7A] my-6 font-serif text-stone-800">
-                  <FormattedText text={content.quote_callout} />
-                </div>
+                <blockquote className="relative my-8 px-6 py-5 sm:px-8 sm:py-6 riso-card-organic bg-[#FDF2C4]/55 border-l-4 border-[#F22C85] -rotate-[0.4deg]">
+                  <span
+                    aria-hidden="true"
+                    className="font-serif text-5xl leading-none text-[#F22C85]/45 absolute top-2 left-3 select-none"
+                  >
+                    &ldquo;
+                  </span>
+                  <div className="pl-5 font-serif italic text-base sm:text-lg text-stone-900 leading-relaxed">
+                    <FormattedText text={content.quote_callout} />
+                  </div>
+                </blockquote>
               )}
 
-              <div className="pt-4 border-t border-[#E8E2D5]/70 space-y-3">
-                <h3 className="font-serif text-xl font-bold text-stone-900">
-                  {content.mission_title}
-                </h3>
-                <FormattedText text={content.mission_body} />
+              {/* Our Archival Mission */}
+              <div className="pt-5 border-t border-dashed border-[#DFD5C3] space-y-3">
+                <div>
+                  <h3 className="inline-block">
+                    <span
+                      className="riso-mottle riso-pill px-3.5 py-1 text-[11px] font-mono font-bold uppercase tracking-wider text-white -rotate-1 inline-block"
+                      style={{ backgroundColor: "#16B81A" }}
+                    >
+                      {cleanMissionBadge}
+                    </span>
+                  </h3>
+                </div>
+                <FormattedText
+                  text={content.mission_body}
+                  className="font-serif text-base sm:text-[17px] text-stone-800 leading-[1.8]"
+                />
               </div>
             </>
           )}
 
-          <div className="pt-6 border-t border-[#E8E2D5] flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <a
-                href="https://www.instagram.com/bookstorebookmarks"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-stone-900 text-white hover:bg-stone-800 text-xs font-sans font-medium transition-all shadow-xs"
-              >
-                <Instagram className="w-4 h-4 text-[#F43F7A]" />
-                <span>Follow @bookstorebookmarks</span>
-              </a>
-            </div>
+          {/* Mottled Risograph Action Pills */}
+          <div className="pt-4 flex flex-wrap items-center justify-center sm:justify-start gap-3">
+            <a
+              href="https://www.instagram.com/bookstorebookmarks"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="riso-mottle riso-pill inline-flex items-center gap-2 px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider text-white -rotate-[0.6deg] hover:scale-[1.03] transition-transform"
+              style={{
+                backgroundColor: "#F22C85",
+                boxShadow: "3px 3px 0px rgba(28, 25, 23, 0.14)",
+              }}
+            >
+              <Instagram className="w-4 h-4 shrink-0" />
+              <span>Follow @bookstorebookmarks</span>
+            </a>
 
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1.5 text-xs font-serif font-bold text-[#F43F7A] hover:underline"
+              className="riso-mottle riso-pill inline-flex items-center gap-2 px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider text-white rotate-[0.6deg] hover:scale-[1.03] transition-transform"
+              style={{
+                backgroundColor: "#1276C8",
+                boxShadow: "3px 3px 0px rgba(28, 25, 23, 0.14)",
+              }}
             >
-              <span>Have a bookmark to donate or a story to share?</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Donate a Bookmark / Share a Story</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+
+            <Link
+              href="/trading"
+              className="riso-mottle riso-pill inline-flex items-center gap-2 px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider text-stone-900 -rotate-[0.4deg] hover:scale-[1.03] transition-transform"
+              style={{
+                backgroundColor: "#F7C600",
+                boxShadow: "3px 3px 0px rgba(28, 25, 23, 0.14)",
+              }}
+            >
+              <span>Browse Bookmark Bazaar</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </Link>
           </div>
         </section>
 
-        {/* Interactive FAQ Section */}
-        <FAQAccordion />
+        {/* 4. Subtle Dashed Q & A Section Divider */}
+        <div
+          className="max-w-3xl mx-auto pt-4 flex items-center gap-4 select-none"
+          aria-hidden="true"
+        >
+          <div className="flex-1 border-t-2 border-dashed border-[#DFD5C3]" />
+          <span
+            className="riso-mottle riso-pill px-3 py-0.5 text-[10px] font-mono font-bold uppercase text-[#1276C8]"
+            style={{ backgroundColor: "#DCEEFB" }}
+          >
+            Q &amp; A
+          </span>
+          <div className="flex-1 border-t-2 border-dashed border-[#DFD5C3]" />
+        </div>
+
+        {/* 5. Interactive Risograph FAQ Section */}
+        <div className="max-w-3xl mx-auto pt-1">
+          <FAQAccordion />
+        </div>
       </main>
 
       {/* Floating Curator Toolbar in Edit Mode */}

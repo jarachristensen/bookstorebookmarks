@@ -367,6 +367,19 @@ body {
   filter: drop-shadow(4px 16px 20px rgba(28, 25, 23, 0.24));
 }
 
+.riso-dropcap > p:first-child::first-letter,
+p.riso-dropcap::first-letter {
+  float: left;
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 3.35rem;
+  line-height: 0.85;
+  font-weight: 700;
+  color: #F22C85;
+  text-shadow: 2px 1.5px 0px rgba(247, 198, 0, 0.7);
+  padding-right: 0.5rem;
+  padding-top: 0.2rem;
+}
+
 
 
 
