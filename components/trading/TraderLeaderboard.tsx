@@ -10,17 +10,20 @@ export interface TraderLeaderboardProps {
 
 export function TraderLeaderboard({ entries }: TraderLeaderboardProps) {
   return (
-    <div className="w-full bg-white rounded-3xl border border-[#E8E2D5] p-6 shadow-xs space-y-4">
+    <div className="w-full riso-card-organic bg-white/85 border border-[#E8E2D5] p-6 sm:p-8 shadow-xs space-y-5">
       {/* Header */}
-      <div className="flex items-start gap-3 border-b border-[#E8E2D5] pb-3">
-        <div className="w-9 h-9 rounded-xl bg-amber-100/80 text-amber-800 flex items-center justify-center shrink-0 shadow-2xs border border-amber-200">
-          <Trophy className="w-5 h-5 text-amber-700" />
+      <div className="flex items-start gap-3.5 border-b border-dashed border-[#DFD5C3] pb-4">
+        <div
+          className="riso-mottle w-10 h-10 rounded-full flex items-center justify-center shrink-0 -rotate-6 text-white"
+          style={{ backgroundColor: "#16B81A" }}
+        >
+          <Trophy className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="font-serif font-black text-lg text-stone-900 tracking-tight">
+          <h3 className="font-serif font-black text-xl text-stone-900 tracking-tight">
             Top Traders
           </h3>
-          <p className="text-xs font-serif text-stone-500">
+          <p className="text-xs sm:text-sm font-serif text-[#1276C8] italic">
             Most active collectors by accepted trade volume
           </p>
         </div>
@@ -28,53 +31,58 @@ export function TraderLeaderboard({ entries }: TraderLeaderboardProps) {
 
       {/* Leaderboard Table / List */}
       {entries.length === 0 ? (
-        <div className="py-6 px-4 text-center space-y-2 rounded-2xl bg-[#FAF8F5] border border-dashed border-[#E8E2D5]">
-          <BookOpen className="w-6 h-6 mx-auto text-stone-400" />
-          <p className="text-xs font-serif text-stone-600">
+        <div className="py-10 px-4 text-center space-y-2 rounded-2xl bg-[#FAF8F5]/80 border border-dashed border-[#DFD5C3]">
+          <BookOpen className="w-7 h-7 mx-auto text-[#1276C8]/60" />
+          <p className="text-sm font-serif text-stone-700 font-semibold">
             No completed swaps recorded yet.
           </p>
-          <p className="text-[11px] font-sans text-stone-400">
-            Propose an exchange above to be crowned our first top trader!
+          <p className="text-xs font-serif text-stone-500 italic">
+            Propose an exchange to be crowned our first top trader!
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {entries.map((entry, index) => {
             const rank = index + 1;
-            let rankBadgeClass = "bg-stone-100 text-stone-700 border-stone-200";
+            let badgeBg = "#EFE9DC";
+            let badgeText = "#44403C";
             let Icon = null;
 
             if (rank === 1) {
-              rankBadgeClass = "bg-amber-100 text-amber-900 border-amber-300 font-black";
+              badgeBg = "#F7C600";
+              badgeText = "#1C1917";
               Icon = Award;
             } else if (rank === 2) {
-              rankBadgeClass = "bg-slate-200 text-slate-800 border-slate-300 font-bold";
+              badgeBg = "#DCEEFB";
+              badgeText = "#0E5A99";
               Icon = Medal;
             } else if (rank === 3) {
-              rankBadgeClass = "bg-amber-50 text-amber-800 border-amber-200 font-bold";
+              badgeBg = "#FCE0ED";
+              badgeText = "#B81961";
               Icon = Medal;
             }
 
             return (
               <div
                 key={`${entry.collectorInitials}-${rank}`}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5]/80 hover:border-[#2563EB]/40 transition-colors text-xs font-serif"
+                className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FAF8F5]/90 border border-[#E8E2D5] hover:border-[#1276C8]/50 transition-colors text-xs sm:text-sm font-serif"
               >
                 {/* Left: Rank & Initials */}
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                   <div
-                    className={`${
-                      Icon ? "h-6 px-1.5 gap-1" : "w-6 h-6"
-                    } rounded-full flex items-center justify-center text-[11px] font-mono border ${rankBadgeClass}`}
+                    className={`riso-mottle ${
+                      Icon ? "h-8 px-2.5 gap-1" : "w-8 h-8"
+                    } rounded-full flex items-center justify-center text-xs font-mono font-bold`}
+                    style={{ backgroundColor: badgeBg, color: badgeText }}
                   >
                     {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
                     <span>{rank}</span>
                   </div>
                   <div>
-                    <span className="font-bold text-stone-900 tracking-wide">
+                    <span className="font-bold text-stone-900 tracking-wide text-sm">
                       Collector {entry.collectorInitials}
                     </span>
-                    <span className="block text-[10px] text-stone-500 font-sans">
+                    <span className="block text-[11px] text-stone-500 font-mono">
                       {entry.tradesCount} {entry.tradesCount === 1 ? "swap" : "swaps"} completed
                     </span>
                   </div>
@@ -82,10 +90,10 @@ export function TraderLeaderboard({ entries }: TraderLeaderboardProps) {
 
                 {/* Right: Quantity */}
                 <div className="text-right">
-                  <span className="font-mono font-bold text-xs text-[#2563EB]">
+                  <span className="font-mono font-black text-base text-[#1276C8]">
                     {entry.totalBookmarksTraded}
                   </span>
-                  <span className="block text-[10px] text-stone-500 font-serif">
+                  <span className="block text-[11px] text-stone-500 font-serif">
                     {entry.totalBookmarksTraded === 1 ? "bookmark" : "bookmarks"}
                   </span>
                 </div>
