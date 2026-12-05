@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Header } from "@/components/ui/Header";
 import { Footer } from "@/components/ui/Footer";
 import { CuratorPageToolbar } from "@/components/admin/CuratorPageToolbar";
-import { FAQAccordion } from "@/components/ui/FAQAccordion";
+import {
+  FAQAccordion,
+  DEFAULT_ARCHIVE_FAQS,
+  parseEditableFaqs,
+} from "@/components/ui/FAQAccordion";
 import { VisualTextarea } from "@/components/ui/VisualTextarea";
 import { FormattedText } from "@/components/ui/FormattedText";
 import { ArrowRight, Instagram } from "lucide-react";
@@ -34,6 +38,7 @@ const DEFAULT_CONTENT = {
   contribute_title: "Help Us Preserve More Bookmarks",
   contribute_desc:
     "Do you have vintage bookstore bookmarks tucked away in your personal library? We welcome contributions from readers, collectors, and booksellers.",
+  faqs_json: JSON.stringify(DEFAULT_ARCHIVE_FAQS),
 };
 
 export function EditableAboutPage({
@@ -108,6 +113,11 @@ export function EditableAboutPage({
   const cleanMissionBadge = (content.mission_title || "Our Archival Mission")
     .replace(/:\s*$/, "")
     .trim();
+
+  const currentFaqs = useMemo(
+    () => parseEditableFaqs(content.faqs_json),
+    [content.faqs_json]
+  );
 
   return (
     <div className="min-h-screen flex flex-col riso-paper-flecks text-[#18181B]">
@@ -382,9 +392,15 @@ export function EditableAboutPage({
           <div className="flex-1 border-t-2 border-dashed border-[#DFD5C3]" />
         </div>
 
-        {/* 5. Interactive Risograph FAQ Section */}
+        {/* 5. Interactive Risograph FAQ Section (Editable in Curator Edit Mode) */}
         <div className="max-w-3xl mx-auto pt-1">
-          <FAQAccordion />
+          <FAQAccordion
+            editableItems={currentFaqs}
+            isEditing={isEditing}
+            onChangeItems={(nextFaqs) =>
+              handleChange("faqs_json", JSON.stringify(nextFaqs))
+            }
+          />
         </div>
       </main>
 

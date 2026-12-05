@@ -11,7 +11,15 @@ export const metadata = {
 };
 
 export default async function ContactPage() {
-  const content = await getPageContent("contact");
+  const [contactContent, aboutContent] = await Promise.all([
+    getPageContent("contact"),
+    getPageContent("about"),
+  ]);
+
+  const mergedContent = {
+    ...(aboutContent.faqs_json ? { faqs_json: aboutContent.faqs_json } : {}),
+    ...contactContent,
+  };
 
   return (
     <Suspense
@@ -23,7 +31,7 @@ export default async function ContactPage() {
         </div>
       }
     >
-      <EditableContactPage initialContent={content} />
+      <EditableContactPage initialContent={mergedContent} />
     </Suspense>
   );
 }

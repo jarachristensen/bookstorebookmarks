@@ -58,7 +58,7 @@ describe("Editable Pages in Curator Edit Mode", () => {
     expect(screen.getByText(/\+ Add Library/i)).toBeDefined();
   });
 
-  it("renders editable inputs on About page when edit=true", () => {
+  it("renders editable inputs and editable FAQ manager on About page when edit=true", () => {
     render(
       <EditableAboutPage
         initialContent={{
@@ -70,6 +70,23 @@ describe("Editable Pages in Curator Edit Mode", () => {
     const input = screen.getByDisplayValue("Custom About Subtitle");
     expect(input).toBeDefined();
     expect(screen.getByText(/Save Changes/i)).toBeDefined();
+
+    // FAQ question input is editable right on the page
+    const firstFaqInput = screen.getByDisplayValue(
+      "Who is behind the bookstore bookmark archive?"
+    );
+    expect(firstFaqInput).toBeDefined();
+    fireEvent.change(firstFaqInput, {
+      target: { value: "Who curates this archive?" },
+    });
+    expect(screen.getByDisplayValue("Who curates this archive?")).toBeDefined();
+
+    // Can add a new FAQ item and delete an FAQ item
+    fireEvent.click(screen.getByRole("button", { name: /Add Another Question/i }));
+    expect(screen.getByDisplayValue("New question?")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete FAQ 6/i }));
+    expect(screen.queryByDisplayValue("New question?")).toBeNull();
   });
 
   it("renders About page in Flowing Risograph Zine read mode with interactive numbered FAQs", () => {

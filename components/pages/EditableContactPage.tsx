@@ -1,13 +1,17 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Header } from "@/components/ui/Header";
 import { Footer } from "@/components/ui/Footer";
 import { CuratorPageToolbar } from "@/components/admin/CuratorPageToolbar";
-import { FAQAccordion } from "@/components/ui/FAQAccordion";
+import {
+  FAQAccordion,
+  DEFAULT_ARCHIVE_FAQS,
+  parseEditableFaqs,
+} from "@/components/ui/FAQAccordion";
 import { VisualTextarea } from "@/components/ui/VisualTextarea";
 import { FormattedText } from "@/components/ui/FormattedText";
 import {
@@ -41,6 +45,7 @@ const DEFAULT_CONTENT = {
   cta_title: "Get in Touch with the Curator",
   cta_subtitle:
     "Send an inquiry directly or drop a message via Instagram.",
+  faqs_json: JSON.stringify(DEFAULT_ARCHIVE_FAQS),
 };
 
 export function EditableContactPage({
@@ -156,6 +161,11 @@ export function EditableContactPage({
       } catch {}
     }
   };
+
+  const currentFaqs = useMemo(
+    () => parseEditableFaqs(content.faqs_json),
+    [content.faqs_json]
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
@@ -543,8 +553,14 @@ export function EditableContactPage({
           </div>
         </section>
 
-        {/* Interactive FAQ Section */}
-        <FAQAccordion />
+        {/* Interactive FAQ Section (Editable in Curator Edit Mode) */}
+        <FAQAccordion
+          editableItems={currentFaqs}
+          isEditing={isEditing}
+          onChangeItems={(nextFaqs) =>
+            handleChange("faqs_json", JSON.stringify(nextFaqs))
+          }
+        />
       </main>
 
       {/* Floating Curator Toolbar in Edit Mode */}
