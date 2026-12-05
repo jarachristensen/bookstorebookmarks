@@ -292,7 +292,7 @@ export function BookstoreDetailView({
   const effectiveTab = tabs.some((t) => t.id === activeTab) ? activeTab : "story";
 
   return (
-    <div className="riso-paper-flecks rounded-3xl border border-[#EAE2D3] shadow-sm px-5 py-7 sm:px-10 sm:py-10 md:px-12 space-y-8 max-w-6xl mx-auto relative overflow-hidden">
+    <div className="w-full space-y-8 relative">
       {/* Hidden SVG Wobble Filters for Authentic Hand-Inked Risograph Edges */}
       <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
         <defs>
@@ -700,7 +700,7 @@ export function BookstoreDetailView({
         <div className="pt-1">
           {/* TAB 1: STORY */}
           {effectiveTab === "story" && (
-            <div className="max-w-3xl mx-auto space-y-6">
+            <div className="max-w-4xl mx-auto space-y-6">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-7">
                 {/* Diecut Storefront Cutout Perched Beside Story (when available) */}
                 {hasAuthenticCutout && (
@@ -790,7 +790,7 @@ export function BookstoreDetailView({
 
           {/* TAB 2: TIMELINE */}
           {effectiveTab === "timeline" && (
-            <div className="max-w-5xl mx-auto">
+            <div className="w-full">
               <BookstoreVerticalTimeline
                 bookstore={bookstore}
                 availableStorefronts={availableStorefronts}
@@ -801,7 +801,7 @@ export function BookstoreDetailView({
 
           {/* TAB 3: PHOTOS & PRESS */}
           {effectiveTab === "photos" && (
-            <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
+            <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-7 items-start">
               {/* Storefront & Interior Photos Polaroid Carousel */}
               {storefrontPhotos.length > 0 && (
                 <div
@@ -945,7 +945,7 @@ export function BookstoreDetailView({
 
           {/* TAB 4: MAP / MAP & LOCATIONS */}
           {effectiveTab === "map" && (
-            <div className="max-w-5xl mx-auto space-y-8">
+            <div className="w-full space-y-8">
               {showMap && <BookstoreGoogleMap bookstore={bookstore} />}
 
               {hasSisterStores && (
