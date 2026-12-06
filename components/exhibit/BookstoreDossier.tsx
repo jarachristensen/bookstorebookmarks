@@ -6,6 +6,7 @@ import { BookmarkWithDetails } from "@/lib/db/queries";
 import { ArchivalMedia } from "@/db/schema";
 import { Badge } from "@/components/ui/Badge";
 import { formatBookstoreLocation, shouldShowStoreMap } from "@/lib/utils/store-type";
+import { cleanHistoricalBlurb } from "@/lib/utils/blurb";
 import { Button } from "@/components/ui/Button";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { ClippingLightbox } from "./ClippingLightbox";
@@ -252,13 +253,15 @@ export function BookstoreDossier({
 
             {/* Right Column: Research Narrative & History Blurb */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E8E2D5] shadow-xs">
-                <h2 className="text-xs font-mono font-bold text-[#F59E0B] tracking-wider uppercase mb-4 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Curator's Historical Research &amp; Narrative</span>
-                </h2>
-                <MarkdownRenderer content={store.historicalBlurb} />
-              </div>
+              {cleanHistoricalBlurb(store.historicalBlurb) && (
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-[#E8E2D5] shadow-xs">
+                  <h2 className="text-xs font-mono font-bold text-[#F59E0B] tracking-wider uppercase mb-4 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Curator's Historical Research &amp; Narrative</span>
+                  </h2>
+                  <MarkdownRenderer content={cleanHistoricalBlurb(store.historicalBlurb)} />
+                </div>
+              )}
 
               {/* Notable Patrons & Anecdotes / Trivia */}
               {trivia.length > 0 && (

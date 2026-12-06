@@ -177,4 +177,26 @@ describe("BookstoreDetailView Risograph Redesign", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Map & Locations" }));
     expect(screen.getByText("Pegasus Books (Oakland)")).toBeTruthy();
   });
+
+  it("strips legacy 'Bookstore Heritage & Cultural Story' boilerplate heading and placeholder text", () => {
+    const stubStore = makeStore({
+      historicalBlurb:
+        "### Bookstore Heritage & Cultural Story\n\nWrite your historical research blurb here...",
+    });
+
+    const { unmount } = render(<BookstoreDetailView bookstore={stubStore} />);
+    expect(screen.queryByText(/Bookstore Heritage & Cultural Story/i)).toBeNull();
+    expect(screen.queryByText(/Write your historical research blurb here/i)).toBeNull();
+    unmount();
+
+    const realStoreWithLegacyHeader = makeStore({
+      historicalBlurb:
+        "### Bookstore Heritage & Cultural Story\n\nBeloved Los Angeles music and bookshop on Franklin Ave.",
+    });
+    render(<BookstoreDetailView bookstore={realStoreWithLegacyHeader} />);
+    expect(screen.queryByText(/Bookstore Heritage & Cultural Story/i)).toBeNull();
+    expect(
+      screen.getByText(/Beloved Los Angeles music and bookshop on Franklin Ave/i)
+    ).toBeTruthy();
+  });
 });

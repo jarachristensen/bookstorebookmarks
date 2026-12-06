@@ -36,6 +36,7 @@ import {
   normalizeStoreType,
   shouldShowStoreMap,
 } from "@/lib/utils/store-type";
+import { cleanHistoricalBlurb } from "@/lib/utils/blurb";
 
 export interface BookstoreDetailViewProps {
   bookstore: BookstoreWithDetails;
@@ -79,6 +80,10 @@ export function BookstoreDetailView({
   const storeType = normalizeStoreType(bookstore.storeType);
   const showMap = shouldShowStoreMap(bookstore);
   const formattedLocation = formatBookstoreLocation(bookstore);
+  const cleanedBlurb = useMemo(
+    () => cleanHistoricalBlurb(bookstore.historicalBlurb),
+    [bookstore.historicalBlurb]
+  );
 
   // Diecut storefront cutout for Story tab
   const initialCutout = resolveStorefrontImage(bookstore, availableStorefronts);
@@ -722,11 +727,11 @@ export function BookstoreDetailView({
                 )}
 
                 <div className="flex-1 space-y-4 min-w-0 w-full">
-                  {bookstore.historicalBlurb?.trim() && (
+                  {cleanedBlurb && (
                     <div
                       className="font-serif text-sm sm:text-base text-stone-800 leading-relaxed prose prose-stone max-w-none"
                       dangerouslySetInnerHTML={{
-                        __html: marked.parse(bookstore.historicalBlurb) as string,
+                        __html: marked.parse(cleanedBlurb) as string,
                       }}
                     />
                   )}
