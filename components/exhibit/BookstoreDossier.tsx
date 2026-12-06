@@ -347,7 +347,7 @@ export function BookstoreDossier({
       <AnimatePresence>
         {selectedInspectorBookmark && (
           <div
-            className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen"
+            className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen cursor-pointer"
             onClick={() => setSelectedInspectorBookmark(null)}
           >
             <motion.div
@@ -356,7 +356,6 @@ export function BookstoreDossier({
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="w-full max-w-5xl my-auto py-4"
-              onClick={(e) => e.stopPropagation()}
             >
               <BookmarkInspector
                 bookmark={selectedInspectorBookmark}

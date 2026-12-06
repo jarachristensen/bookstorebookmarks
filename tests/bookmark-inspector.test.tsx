@@ -96,4 +96,33 @@ describe("BookmarkInspector Component", () => {
     expect(screen.getByRole("button", { name: /close fullscreen zoom/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /zoom in/i })).toBeDefined();
   });
+
+  it("displays the title once without repeating bookmark.title in italics, and stops propagation inside while closing on backdrop click", () => {
+    const onClose = () => {
+      closedCount += 1;
+    };
+    let closedCount = 0;
+
+    render(
+      <div data-testid="outer-backdrop" onClick={onClose}>
+        <div className="w-full max-w-5xl">
+          <BookmarkInspector bookmark={mockBookmark} onClose={onClose} />
+        </div>
+      </div>
+    );
+
+    // Bookstore name shown once; duplicate italic bookmark title omitted
+    expect(screen.getByText("Gotham Book Mart")).toBeDefined();
+    expect(
+      screen.queryByText("Gotham Book Mart “Wise Men Fish Here” Letterpress Bookmark")
+    ).toBeNull();
+
+    // Clicking inside inspector does NOT close
+    fireEvent.click(screen.getByTestId("bookmark-inspector"));
+    expect(closedCount).toBe(0);
+
+    // Clicking backdrop outside inspector DOES close
+    fireEvent.click(screen.getByTestId("outer-backdrop"));
+    expect(closedCount).toBe(1);
+  });
 });

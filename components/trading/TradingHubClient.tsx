@@ -1838,10 +1838,8 @@ export function TradingHubClient({
         <AnimatePresence>
           {inspectingBookmark && (
             <div
-              className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen animate-in fade-in duration-200"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setInspectingBookmark(null);
-              }}
+              className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen animate-in fade-in duration-200 cursor-pointer"
+              onClick={() => setInspectingBookmark(null)}
             >
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { BookmarkWithDetails } from "@/lib/db/queries";
@@ -79,10 +79,22 @@ export function BookmarkInspector({
       }`
     : null;
 
+  // Close popup on Escape key (unless fullscreen zoom lightbox is open)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isZoomLightboxOpen && !zoomedTradePhoto) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isZoomLightboxOpen, zoomedTradePhoto, onClose]);
+
   return (
     <div
       data-testid="bookmark-inspector"
-      className={`relative w-full mx-auto riso-paper-flecks riso-card-organic border border-[#DFD5C3] shadow-2xl overflow-hidden p-5 sm:p-8 space-y-5 ${
+      onClick={(e) => e.stopPropagation()}
+      className={`relative w-full mx-auto cursor-default riso-paper-flecks riso-card-organic border border-[#DFD5C3] shadow-2xl overflow-hidden p-5 sm:p-8 space-y-5 ${
         isLandscape ? "max-w-3xl" : "max-w-xl"
       }`}
     >
@@ -260,12 +272,6 @@ export function BookmarkInspector({
                   <span className="text-[#1276C8]">{yearsDisplay}</span>
                 </>
               )}
-            </p>
-          )}
-
-          {store && (
-            <p className="font-serif italic text-sm sm:text-base text-stone-700 pt-0.5 leading-snug">
-              {bookmark.title}
             </p>
           )}
         </div>

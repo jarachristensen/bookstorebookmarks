@@ -700,20 +700,12 @@ export function BookstoreDetailView({
         <div className="pt-1">
           {/* TAB 1: STORY */}
           {effectiveTab === "story" && (
-            <div className="max-w-4xl mx-auto space-y-6">
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-7">
-                {/* Diecut Storefront Cutout Perched Beside Story (when available) */}
+            <div className="max-w-5xl mx-auto space-y-6">
+              <div className="flex flex-col sm:flex-row items-center sm:items-center gap-8 sm:gap-10">
+                {/* Large Diecut Storefront Cutout (when available — no yellow box behind it) */}
                 {hasAuthenticCutout && (
-                  <div className="relative shrink-0 p-2">
-                    <div
-                      className="riso-mottle w-36 h-24 absolute bottom-1 right-0 -rotate-3 mix-blend-multiply opacity-55 pointer-events-none"
-                      style={{
-                        background: "#F7C600",
-                        borderRadius: "6px 14px 8px 12px",
-                        filter: "url(#riso-soft-detail)",
-                      }}
-                    />
-                    <div className="relative z-10 w-40 h-32 sm:w-44 sm:h-36">
+                  <div className="relative shrink-0">
+                    <div className="relative w-64 h-52 sm:w-80 sm:h-64 md:w-[360px] md:h-[280px]">
                       <Image
                         src={cutoutSrc}
                         alt={`${bookstore.name} storefront illustration`}
@@ -723,24 +715,20 @@ export function BookstoreDetailView({
                           setCutoutError(true);
                           setCutoutSrc(DEFAULT_STOREFRONT_IMAGE);
                         }}
-                        className="object-contain object-bottom drop-shadow-lg"
+                        className="object-contain object-center drop-shadow-md"
                       />
                     </div>
                   </div>
                 )}
 
-                <div className="flex-1 space-y-4 min-w-0">
-                  {bookstore.historicalBlurb ? (
+                <div className="flex-1 space-y-4 min-w-0 w-full">
+                  {bookstore.historicalBlurb?.trim() && (
                     <div
                       className="font-serif text-sm sm:text-base text-stone-800 leading-relaxed prose prose-stone max-w-none"
                       dangerouslySetInnerHTML={{
                         __html: marked.parse(bookstore.historicalBlurb) as string,
                       }}
                     />
-                  ) : (
-                    <p className="font-serif text-sm italic text-stone-500">
-                      Historical notes for {bookstore.name} are still being researched and cataloged.
-                    </p>
                   )}
 
                   {/* Clean Inline Facts Strip */}
@@ -998,7 +986,7 @@ export function BookstoreDetailView({
       <AnimatePresence>
         {selectedBookmark && (
           <div
-            className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen"
+            className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/80 backdrop-blur-md p-2 sm:p-6 lg:p-8 flex items-start sm:items-center justify-center min-h-screen cursor-pointer"
             onClick={() => setSelectedBookmark(null)}
           >
             <motion.div
@@ -1007,7 +995,6 @@ export function BookstoreDetailView({
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="w-full max-w-5xl my-auto py-4"
-              onClick={(e) => e.stopPropagation()}
             >
               <BookmarkInspector
                 bookmark={selectedBookmark}
