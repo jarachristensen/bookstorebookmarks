@@ -315,7 +315,7 @@ describe("TradingHubClient Component (Risograph Bookmark Bazaar)", () => {
 
     fireEvent.click(screen.getByText("City Lights Booksellers & Publishers"));
 
-    expect(screen.getByText("Physical Specimen Specifications")).toBeDefined();
+    expect(screen.getByTestId("bookmark-inspector")).toBeDefined();
     const flipButton = screen.getByRole("button", { name: /Flip to Verso \(Back\)/i });
     fireEvent.click(flipButton);
 
@@ -323,7 +323,7 @@ describe("TradingHubClient Component (Risograph Bookmark Bazaar)", () => {
 
     fireEvent.click(screen.getByLabelText(/Close Inspector/i));
     await waitFor(() => {
-      expect(screen.queryByText("Physical Specimen Specifications")).toBeNull();
+      expect(screen.queryByTestId("bookmark-inspector")).toBeNull();
     });
   });
 
