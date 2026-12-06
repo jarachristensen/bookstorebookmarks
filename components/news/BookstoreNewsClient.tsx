@@ -42,7 +42,6 @@ export function BookstoreNewsClient({
   }, [initialEntries]);
 
   const [activeTab, setActiveTab] = useState<NewsTab>("both");
-  const [bannerMissing, setBannerMissing] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -298,21 +297,16 @@ export function BookstoreNewsClient({
         <section className="w-full flex flex-col items-center text-center space-y-3.5">
           <h1 className="sr-only">Bookstore News — Births &amp; Obituaries</h1>
 
-          {!bannerMissing ? (
-            <div className="w-full max-w-3xl px-2 flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/bookstore-news.png"
-                alt="Bookstore News"
-                onError={() => setBannerMissing(true)}
-                className="w-full max-h-36 sm:max-h-48 h-auto object-contain mx-auto select-none"
-              />
-            </div>
-          ) : (
-            <div className="font-serif text-4xl sm:text-6xl font-bold tracking-tight leading-[1.03] riso-banner-title">
-              Bookstore News
-            </div>
-          )}
+          <div className="relative w-full max-w-2xl aspect-[1072/229] select-none mx-auto">
+            <Image
+              src="/images/bookstore-news.png"
+              alt="Bookstore News"
+              fill
+              unoptimized
+              priority
+              className="object-contain object-center w-full h-full"
+            />
+          </div>
 
           <p className="font-sans italic text-sm sm:text-base text-[#1276C8] max-w-2xl mx-auto leading-relaxed">
             Births &amp; Obituaries — chronicling independent bookshops opening their doors and bidding farewell.
