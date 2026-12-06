@@ -5,17 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { Header } from "@/components/ui/Header";
 import { Footer } from "@/components/ui/Footer";
-import { Button } from "@/components/ui/Button";
 import { BookstoreNewsEntry } from "@/db/schema";
 import { NewsEntryModal } from "./NewsEntryModal";
 import {
-  Newspaper,
-  Sprout,
-  Feather,
   Plus,
-  Search,
-  MapPin,
-  Calendar,
   ExternalLink,
   BookOpen,
   Edit3,
@@ -35,6 +28,8 @@ export interface BookstoreNewsClientProps {
   currentYear?: number;
 }
 
+type NewsTab = "both" | "birth" | "obituary";
+
 export function BookstoreNewsClient({
   initialEntries,
   archiveBookstores,
@@ -45,58 +40,23 @@ export function BookstoreNewsClient({
   useEffect(() => {
     setEntries(initialEntries);
   }, [initialEntries]);
-  const [selectedYear, setSelectedYear] = useState<number | "all">(currentYear);
-  const [viewFilter, setViewFilter] = useState<"both" | "birth" | "obituary">("both");
-  const [searchQuery, setSearchQuery] = useState("");
+
+  const [activeTab, setActiveTab] = useState<NewsTab>("both");
+  const [bannerMissing, setBannerMissing] = useState(false);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<BookstoreNewsEntry | null>(null);
   const [modalDefaultType, setModalDefaultType] = useState<"birth" | "obituary">("birth");
 
-  // Compute sorted list of years (always includes currentYear)
-  const availableYears = useMemo(() => {
-    const yearSet = new Set<number>([currentYear]);
-    entries.forEach((e) => {
-      if (e.year) yearSet.add(e.year);
-    });
-    return Array.from(yearSet).sort((a, b) => b - a);
-  }, [entries, currentYear]);
-
-  // Filtered entries
-  const filteredEntries = useMemo(() => {
-    return entries.filter((entry) => {
-      if (selectedYear !== "all" && entry.year !== selectedYear) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const hay = [
-          entry.bookstoreName,
-          entry.city,
-          entry.stateProvince,
-          entry.country,
-          entry.headline,
-          entry.summary,
-          entry.sourceName,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [entries, selectedYear, searchQuery]);
-
   const births = useMemo(
-    () => filteredEntries.filter((e) => e.entryType === "birth"),
-    [filteredEntries]
+    () => entries.filter((e) => e.entryType === "birth"),
+    [entries]
   );
 
   const obituaries = useMemo(
-    () => filteredEntries.filter((e) => e.entryType === "obituary"),
-    [filteredEntries]
+    () => entries.filter((e) => e.entryType === "obituary"),
+    [entries]
   );
 
   const handleOpenAdd = (type: "birth" | "obituary") => {
@@ -132,13 +92,48 @@ export function BookstoreNewsClient({
       );
     } else {
       setEntries((prev) => [savedEntry, ...prev]);
-      if (selectedYear !== "all" && selectedYear !== savedEntry.year) {
-        setSelectedYear(savedEntry.year);
-      }
     }
   };
 
-  const renderNewsCard = (entry: BookstoreNewsEntry) => {
+  const tabs: Array<{
+    id: NewsTab;
+    label: string;
+    onBg: string;
+    onText: string;
+    offBg: string;
+    offText: string;
+    rotate: string;
+  }> = [
+    {
+      id: "both",
+      label: "Both Columns",
+      onBg: "#F22C85",
+      onText: "#FFFFFF",
+      offBg: "#FCE0ED",
+      offText: "#B81961",
+      rotate: "-rotate-1",
+    },
+    {
+      id: "birth",
+      label: "Births",
+      onBg: "#16B81A",
+      onText: "#FFFFFF",
+      offBg: "#D8F6D9",
+      offText: "#0E7A11",
+      rotate: "rotate-[0.8deg]",
+    },
+    {
+      id: "obituary",
+      label: "Obituaries",
+      onBg: "#DC2626",
+      onText: "#FFFFFF",
+      offBg: "#FEE2E2",
+      offText: "#B91C1C",
+      rotate: "-rotate-[0.6deg]",
+    },
+  ];
+
+  const renderNewsNotice = (entry: BookstoreNewsEntry) => {
     const isBirth = entry.entryType === "birth";
     const locationStr = [
       entry.city,
@@ -147,44 +142,34 @@ export function BookstoreNewsClient({
     ]
       .filter(Boolean)
       .join(", ");
+    const dateLabel = entry.eventDate?.trim() || (entry.year ? String(entry.year) : null);
 
     return (
       <article
         key={entry.id}
         data-testid={`news-card-${entry.entryType}`}
-        className={`rounded-2xl bg-white border p-5 shadow-xs transition-all space-y-3.5 ${
-          isBirth
-            ? "border-[#E8E2D5] hover:border-emerald-300"
-            : "border-[#E8E2D5] hover:border-rose-300"
-        }`}
+        className="py-6 first:pt-4 space-y-2.5"
       >
-        {/* Top Row: Type Pill, Date/Lifespan, Curator Actions */}
+        {/* Top Row: Date Stamp, Lifespan Pill, Curator Actions */}
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                isBirth
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-stone-100 text-stone-800 border-stone-300"
-              }`}
-            >
-              {isBirth ? (
-                <Sprout className="w-3 h-3 text-emerald-600" />
-              ) : (
-                <Feather className="w-3 h-3 text-[#F43F7A]" />
-              )}
-              <span>{isBirth ? "Birth · Opening" : "Obituary · Closing"}</span>
-            </span>
-
-            {entry.eventDate && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-stone-500">
-                <Calendar className="w-3 h-3 text-stone-400" />
-                <span>{entry.eventDate}</span>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            {dateLabel && (
+              <span
+                className="riso-mottle riso-pill px-2.5 py-0.5 font-bold uppercase tracking-wider"
+                style={{
+                  backgroundColor: isBirth ? "#D8F6D9" : "#FEE2E2",
+                  color: isBirth ? "#0E7A11" : "#B91C1C",
+                }}
+              >
+                {dateLabel}
               </span>
             )}
 
             {!isBirth && entry.yearsOperating && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-50 text-amber-900 border border-amber-200">
+              <span
+                className="riso-mottle riso-pill px-2.5 py-0.5 font-bold text-stone-900"
+                style={{ backgroundColor: "#FDF2C4" }}
+              >
                 {entry.yearsOperating}
               </span>
             )}
@@ -196,7 +181,7 @@ export function BookstoreNewsClient({
                 type="button"
                 onClick={() => handleOpenEdit(entry)}
                 aria-label={`Edit ${entry.bookstoreName}`}
-                className="p-1.5 rounded-lg text-stone-400 hover:text-[#2563EB] hover:bg-blue-50 transition-colors cursor-pointer"
+                className="p-1.5 rounded-full text-stone-400 hover:text-[#1276C8] hover:bg-blue-50 transition-colors cursor-pointer"
                 title="Edit entry"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -205,7 +190,7 @@ export function BookstoreNewsClient({
                 type="button"
                 onClick={() => handleDelete(entry)}
                 aria-label={`Delete ${entry.bookstoreName}`}
-                className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                className="p-1.5 rounded-full text-stone-400 hover:text-[#DC2626] hover:bg-rose-50 transition-colors cursor-pointer"
                 title="Delete entry"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -214,31 +199,26 @@ export function BookstoreNewsClient({
           )}
         </div>
 
-        {/* Store Name & Location */}
+        {/* Store Name, Location & Optional Pull-Headline */}
         <div className="space-y-1">
-          <h3 className="font-serif text-lg sm:text-xl font-black text-stone-900 leading-snug">
+          <h3 className="font-serif text-xl sm:text-2xl font-bold text-stone-900 leading-snug">
             {entry.bookstoreName}
           </h3>
-          {entry.headline && (
-            <p className="font-serif italic text-xs sm:text-sm text-stone-700">
-              “{entry.headline}”
+          {locationStr && (
+            <p className="font-mono text-xs text-[#1276C8] font-semibold">
+              {locationStr}
             </p>
           )}
-          <div className="flex items-center gap-1 text-xs font-serif text-stone-500">
-            <MapPin className="w-3.5 h-3.5 text-[#F43F7A] shrink-0" />
-            <span>{locationStr}</span>
-            {selectedYear === "all" && (
-              <>
-                <span>·</span>
-                <span className="font-mono text-[11px]">{entry.year}</span>
-              </>
-            )}
-          </div>
+          {entry.headline && (
+            <p className="font-serif italic text-sm sm:text-base text-stone-700 pt-0.5">
+              &ldquo;{entry.headline}&rdquo;
+            </p>
+          )}
         </div>
 
         {/* Optional Photo */}
         {entry.imageUrl && (
-          <div className="relative w-full h-48 rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E8E2D5]">
+          <div className="relative w-full h-48 sm:h-52 riso-card-organic overflow-hidden bg-white/80 border border-[#DFD5C3] my-2">
             <Image
               src={entry.imageUrl}
               alt={entry.bookstoreName}
@@ -250,36 +230,34 @@ export function BookstoreNewsClient({
         )}
 
         {/* Notice Summary */}
-        <p className="font-serif text-xs sm:text-sm text-stone-700 leading-relaxed whitespace-pre-wrap">
+        <p className="font-serif text-sm sm:text-[15px] text-stone-700 leading-[1.75] whitespace-pre-wrap">
           {entry.summary}
         </p>
 
-        {/* Footer Links: Source Article & Archive Dossier */}
+        {/* Footer Links: Source Article & Archive Page */}
         {(entry.sourceUrl || entry.bookstoreId) && (
-          <div className="pt-2.5 border-t border-[#E8E2D5]/70 flex flex-wrap items-center justify-between gap-2 text-xs font-serif">
-            {entry.sourceUrl ? (
+          <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-mono font-bold">
+            {entry.sourceUrl && (
               <a
                 href={entry.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[#2563EB] hover:underline font-semibold"
+                className="inline-flex items-center gap-1 text-[#1276C8] hover:text-[#F22C85] hover:underline"
               >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {entry.sourceName ? `Read in ${entry.sourceName}` : "Read Source Article"}
                 </span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
-            ) : (
-              <span />
             )}
 
             {entry.bookstoreId && (
               <Link
                 href={`/bookstores/${entry.bookstoreId}`}
-                className="inline-flex items-center gap-1 text-[#F43F7A] hover:underline font-semibold"
+                className="inline-flex items-center gap-1 text-[#F22C85] hover:underline"
               >
                 <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>View Archive Dossier →</span>
+                <span>View Archive Page →</span>
               </Link>
             )}
           </div>
@@ -289,42 +267,74 @@ export function BookstoreNewsClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5]">
+    <div className="min-h-screen flex flex-col riso-paper-flecks text-[#18181B]">
+      {/* Hidden SVG Wobble Filter for Authentic Hand-Inked Risograph Edges */}
+      <svg width="0" height="0" className="absolute pointer-events-none" aria-hidden="true">
+        <defs>
+          <filter id="riso-edge-news" x="-6%" y="-6%" width="112%" height="112%">
+            <feTurbulence
+              type="turbulence"
+              baseFrequency="0.04"
+              numOctaves="2"
+              result="n"
+              seed="7"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="n"
+              scale="2"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       <Header />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {/* Classic Newspaper Broadsheet Masthead */}
-        <section className="text-center pb-6 border-b-2 border-stone-900/80 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E8E2D5] text-[11px] font-mono font-bold uppercase tracking-widest text-stone-600 shadow-2xs">
-            <Newspaper className="w-3.5 h-3.5 text-[#F43F7A]" />
-            <span>The Bookstore Bookmark Archive Gazette</span>
-          </div>
+      {/* Borderless Full-Width Flecked Paper Canvas */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-24 space-y-7">
+        {/* 1. Banner Artwork Masthead + Subtitle + Live Tally */}
+        <section className="w-full flex flex-col items-center text-center space-y-3.5">
+          <h1 className="sr-only">Bookstore News — Births &amp; Obituaries</h1>
 
-          <h1 className="font-serif text-4xl sm:text-5xl font-black text-stone-900 tracking-tight">
-            Bookstore News
-          </h1>
+          {!bannerMissing ? (
+            <div className="w-full max-w-3xl px-2 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/bookstore-news.png"
+                alt="Bookstore News"
+                onError={() => setBannerMissing(true)}
+                className="w-full max-h-36 sm:max-h-48 h-auto object-contain mx-auto select-none"
+              />
+            </div>
+          ) : (
+            <div className="font-serif text-4xl sm:text-6xl font-bold tracking-tight leading-[1.03] riso-banner-title">
+              Bookstore News
+            </div>
+          )}
 
-          <p className="font-serif italic text-base sm:text-lg text-stone-600 max-w-2xl mx-auto">
+          <p className="font-sans italic text-sm sm:text-base text-[#1276C8] max-w-2xl mx-auto leading-relaxed">
             Births &amp; Obituaries — chronicling independent bookshops opening their doors and bidding farewell.
           </p>
 
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3 text-xs font-mono text-stone-600">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
-              <Sprout className="w-3.5 h-3.5 text-emerald-600" />
-              <span>
-                {births.length} {births.length === 1 ? "Birth" : "Births"}
-              </span>
+          <div className="pt-0.5 flex flex-wrap items-center justify-center gap-3 text-xs font-mono">
+            <span
+              className="riso-mottle riso-pill px-3 py-1 font-bold text-[#0E7A11] -rotate-[0.6deg]"
+              style={{ backgroundColor: "#D8F6D9" }}
+            >
+              {births.length} {births.length === 1 ? "Birth" : "Births"}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 border border-stone-300 text-stone-800 font-bold">
-              <Feather className="w-3.5 h-3.5 text-[#F43F7A]" />
-              <span>
-                {obituaries.length} {obituaries.length === 1 ? "Obituary" : "Obituaries"}
-              </span>
+            <span
+              className="riso-mottle riso-pill px-3 py-1 font-bold text-[#B91C1C] rotate-[0.6deg]"
+              style={{ backgroundColor: "#FEE2E2" }}
+            >
+              {obituaries.length} {obituaries.length === 1 ? "Obituary" : "Obituaries"}
             </span>
-            <span className="text-stone-400">·</span>
+            <span className="text-[#F22C85] font-bold">·</span>
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1 font-serif text-[#2563EB] hover:underline font-semibold"
+              className="inline-flex items-center gap-1 font-serif italic text-sm text-[#1276C8] hover:text-[#F22C85] hover:underline font-semibold"
             >
               <Send className="w-3 h-3" />
               <span>Know of an opening or closing? Send us a tip →</span>
@@ -332,123 +342,134 @@ export function BookstoreNewsClient({
           </div>
         </section>
 
-        {/* Controls Bar: Year Switcher, View Toggle, Search, Curator Add Button */}
-        <section className="p-4 rounded-2xl bg-white border border-[#E8E2D5] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Year Pills + Column Filter */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] p-1 gap-1">
-              {availableYears.map((yr) => (
+        {/* 2. Signature Looping Blue Ribbon + Green Knot + Pink Tassel Divider */}
+        <div className="flex items-center justify-center py-0.5 select-none" aria-hidden="true">
+          <svg
+            viewBox="0 0 760 56"
+            className="w-full max-w-2xl h-11 sm:h-12 overflow-visible"
+            style={{ filter: "url(#riso-edge-news)" }}
+          >
+            <path
+              d="M 10 30 Q 170 28, 310 28 C 365 28, 395 6, 368 6 C 340 6, 336 44, 388 38 C 445 31, 560 28, 690 29"
+              fill="none"
+              stroke="#2A8CE0"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 12 31.5 Q 172 29.5, 312 29.5 C 367 29.5, 397 7.5, 370 7.5 C 342 7.5, 338 45.5, 390 39.5 C 447 32.5, 562 29.5, 692 30.5"
+              fill="none"
+              stroke="#1276C8"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              opacity="0.5"
+            />
+            <rect
+              x="688"
+              y="24"
+              width="9"
+              height="11"
+              rx="2"
+              fill="#16B81A"
+              transform="rotate(-6 692 29)"
+            />
+            <path
+              d="M 697 26 C 712 18, 728 20, 742 24 M 697 29 C 714 27, 730 29, 746 31 M 697 32 C 712 35, 728 38, 740 39 M 697 27 C 710 23, 724 25, 738 28"
+              stroke="#F22C85"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              fill="none"
+            />
+          </svg>
+        </div>
+
+        {/* 3. Three Colorful Mottled Risograph Tabs (Both Columns · Births · Obituaries) */}
+        <section className="flex flex-wrap items-center justify-center gap-3 pb-1">
+          <div
+            role="tablist"
+            aria-label="Bookstore News columns"
+            className="flex flex-wrap items-center justify-center gap-3"
+          >
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
                 <button
-                  key={yr}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setSelectedYear(yr)}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                    selectedYear === yr
-                      ? "bg-stone-900 text-white shadow-2xs"
-                      : "text-stone-600 hover:text-stone-900"
-                  }`}
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`riso-mottle riso-pill px-5 py-2 text-xs font-mono font-bold uppercase tracking-wider cursor-pointer transition-all ${tab.rotate}`}
+                  style={{
+                    backgroundColor: isActive ? tab.onBg : tab.offBg,
+                    color: isActive ? tab.onText : tab.offText,
+                    transform: isActive ? "scale(1.05)" : undefined,
+                    boxShadow: isActive ? "3px 3px 0px rgba(28, 25, 23, 0.16)" : "none",
+                  }}
                 >
-                  {yr}
+                  {tab.label}
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSelectedYear("all")}
-                className={`px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-                  selectedYear === "all"
-                    ? "bg-stone-900 text-white shadow-2xs"
-                    : "text-stone-600 hover:text-stone-900"
-                }`}
-              >
-                All Years
-              </button>
-            </div>
-
-            <div className="inline-flex items-center rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] p-1 gap-1 text-xs font-serif">
-              <button
-                type="button"
-                onClick={() => setViewFilter("both")}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  viewFilter === "both"
-                    ? "bg-white text-stone-900 font-bold shadow-2xs border border-[#E8E2D5]"
-                    : "text-stone-500 hover:text-stone-900"
-                }`}
-              >
-                Both Columns
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewFilter("birth")}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  viewFilter === "birth"
-                    ? "bg-emerald-50 text-emerald-900 font-bold shadow-2xs border border-emerald-200"
-                    : "text-stone-500 hover:text-stone-900"
-                }`}
-              >
-                Births
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewFilter("obituary")}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  viewFilter === "obituary"
-                    ? "bg-rose-50 text-rose-900 font-bold shadow-2xs border border-rose-200"
-                    : "text-stone-500 hover:text-stone-900"
-                }`}
-              >
-                Obituaries
-              </button>
-            </div>
+              );
+            })}
           </div>
 
-          {/* Search & Curator Add */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search shops, cities, states..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8.5 pr-3 py-1.5 text-xs font-serif bg-[#FAF8F5] border border-[#E8E2D5] rounded-xl text-stone-900 focus:outline-hidden focus:border-[#2563EB]"
-              />
-            </div>
-
-            {isAdmin && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleOpenAdd("birth")}
-                className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-serif flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add News Entry</span>
-              </Button>
-            )}
-          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => handleOpenAdd("birth")}
+              className="riso-mottle riso-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider text-white cursor-pointer hover:scale-[1.03] transition-transform"
+              style={{
+                backgroundColor: "#1276C8",
+                boxShadow: "2.5px 2.5px 0px rgba(28, 25, 23, 0.14)",
+              }}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add News Entry</span>
+            </button>
+          )}
         </section>
 
-        {/* Two-Column Broadsheet Layout: Births (Left) & Obituaries (Right) */}
+        {/* 4. Borderless Two-Column Broadsheet: Births (Left) & Obituaries (Right) */}
         <section
-          className={`grid grid-cols-1 ${
-            viewFilter === "both" ? "lg:grid-cols-2" : "max-w-3xl mx-auto"
-          } gap-8 items-start`}
+          className={
+            activeTab === "both"
+              ? "grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-0 items-start pt-2"
+              : "max-w-3xl mx-auto pt-2"
+          }
         >
           {/* Column 1: BIRTHS (New Openings) */}
-          {(viewFilter === "both" || viewFilter === "birth") && (
-            <div data-testid="births-column" className="space-y-4">
-              <div className="pb-3 border-b-2 border-emerald-600/80 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-200">
-                    <Sprout className="w-4 h-4" />
+          {(activeTab === "both" || activeTab === "birth") && (
+            <div
+              data-testid="births-column"
+              className={activeTab === "both" ? "lg:pr-10" : ""}
+            >
+              <div className="pb-4 border-b-4 border-double border-[#16B81A] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-4">
+                  {/* Hand-Inked Circular Green OPEN Stamp */}
+                  <div
+                    className="riso-mottle shrink-0 w-14 h-14 rounded-full flex items-center justify-center -rotate-12 select-none mix-blend-multiply"
+                    style={{
+                      background: "rgba(22, 184, 26, 0.14)",
+                      border: "2.5px solid #16B81A",
+                      filter: "url(#riso-edge-news)",
+                    }}
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="w-11 h-11 rounded-full flex items-center justify-center"
+                      style={{ border: "1.5px dashed #16B81A" }}
+                    >
+                      <span className="font-serif text-sm font-black uppercase tracking-tight text-[#118C15]">
+                        OPEN
+                      </span>
+                    </div>
                   </div>
                   <div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-black text-stone-900">
+                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-tight">
                       Births
                     </h2>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-800 font-bold">
-                      New Bookstore Openings ·{" "}
-                      {selectedYear === "all" ? "All Years" : selectedYear}
+                    <p className="font-mono text-[11px] uppercase tracking-wider font-bold text-[#118C15]">
+                      New Bookstore Openings
                     </p>
                   </div>
                 </div>
@@ -457,7 +478,8 @@ export function BookstoreNewsClient({
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("birth")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-serif font-semibold cursor-pointer"
+                    className="riso-mottle riso-pill inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#0E7A11] cursor-pointer hover:scale-[1.03] transition-transform shrink-0"
+                    style={{ backgroundColor: "#D8F6D9" }}
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Birth</span>
@@ -466,39 +488,61 @@ export function BookstoreNewsClient({
               </div>
 
               {births.length === 0 ? (
-                <div className="p-10 rounded-2xl bg-white/70 border border-dashed border-[#E8E2D5] text-center space-y-2">
-                  <Sprout className="w-7 h-7 text-emerald-300 mx-auto" />
-                  <p className="font-serif text-sm font-semibold text-stone-700">
-                    No bookstore openings recorded for{" "}
-                    {selectedYear === "all" ? "this search" : selectedYear} yet.
+                <div className="py-12 text-center space-y-2">
+                  <p className="font-serif italic text-sm text-stone-600">
+                    No bookstore openings recorded yet.
                   </p>
                   <p className="font-serif text-xs text-stone-500">
                     {isAdmin
                       ? "Click 'Add Birth' above to celebrate a newly opened independent bookshop."
-                      : "Know a new indie bookshop that opened this year? Send us a tip on the Contact page!"}
+                      : "Know a new indie bookshop that opened recently? Send us a tip on the Contact page!"}
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">{births.map(renderNewsCard)}</div>
+                <div className="divide-y divide-dashed divide-[#DFD5C3]">
+                  {births.map(renderNewsNotice)}
+                </div>
               )}
             </div>
           )}
 
           {/* Column 2: OBITUARIES (Closings) */}
-          {(viewFilter === "both" || viewFilter === "obituary") && (
-            <div data-testid="obituaries-column" className="space-y-4">
-              <div className="pb-3 border-b-2 border-stone-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-stone-200/80 text-stone-800 border border-stone-300">
-                    <Feather className="w-4 h-4 text-[#F43F7A]" />
+          {(activeTab === "both" || activeTab === "obituary") && (
+            <div
+              data-testid="obituaries-column"
+              className={
+                activeTab === "both"
+                  ? "lg:pl-10 lg:border-l lg:border-dashed lg:border-[#DFD5C3]"
+                  : ""
+              }
+            >
+              <div className="pb-4 border-b-4 border-double border-[#DC2626] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-4">
+                  {/* Hand-Inked Circular Red CLOSED Stamp */}
+                  <div
+                    className="riso-mottle shrink-0 w-14 h-14 rounded-full flex items-center justify-center rotate-12 select-none mix-blend-multiply"
+                    style={{
+                      background: "rgba(220, 38, 38, 0.13)",
+                      border: "2.5px solid #DC2626",
+                      filter: "url(#riso-edge-news)",
+                    }}
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="w-11 h-11 rounded-full flex items-center justify-center"
+                      style={{ border: "1.5px dashed #DC2626" }}
+                    >
+                      <span className="font-serif text-[10px] font-black uppercase tracking-tight text-[#B91C1C]">
+                        CLOSED
+                      </span>
+                    </div>
                   </div>
                   <div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-black text-stone-900">
+                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-tight">
                       Obituaries
                     </h2>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-stone-600 font-bold">
-                      Bookstores That Closed ·{" "}
-                      {selectedYear === "all" ? "All Years" : selectedYear}
+                    <p className="font-mono text-[11px] uppercase tracking-wider font-bold text-[#B91C1C]">
+                      Bookstores That Closed
                     </p>
                   </div>
                 </div>
@@ -507,7 +551,8 @@ export function BookstoreNewsClient({
                   <button
                     type="button"
                     onClick={() => handleOpenAdd("obituary")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-serif font-semibold cursor-pointer"
+                    className="riso-mottle riso-pill inline-flex items-center gap-1 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#B91C1C] cursor-pointer hover:scale-[1.03] transition-transform shrink-0"
+                    style={{ backgroundColor: "#FEE2E2" }}
                   >
                     <Plus className="w-3 h-3" />
                     <span>Add Obituary</span>
@@ -516,11 +561,9 @@ export function BookstoreNewsClient({
               </div>
 
               {obituaries.length === 0 ? (
-                <div className="p-10 rounded-2xl bg-white/70 border border-dashed border-[#E8E2D5] text-center space-y-2">
-                  <Feather className="w-7 h-7 text-stone-300 mx-auto" />
-                  <p className="font-serif text-sm font-semibold text-stone-700">
-                    No bookstore obituaries recorded for{" "}
-                    {selectedYear === "all" ? "this search" : selectedYear} yet.
+                <div className="py-12 text-center space-y-2">
+                  <p className="font-serif italic text-sm text-stone-600">
+                    No bookstore obituaries recorded yet.
                   </p>
                   <p className="font-serif text-xs text-stone-500">
                     {isAdmin
@@ -529,7 +572,9 @@ export function BookstoreNewsClient({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">{obituaries.map(renderNewsCard)}</div>
+                <div className="divide-y divide-dashed divide-[#DFD5C3]">
+                  {obituaries.map(renderNewsNotice)}
+                </div>
               )}
             </div>
           )}
@@ -544,7 +589,7 @@ export function BookstoreNewsClient({
         onClose={() => setIsModalOpen(false)}
         initialEntry={editingEntry}
         defaultEntryType={modalDefaultType}
-        defaultYear={typeof selectedYear === "number" ? selectedYear : currentYear}
+        defaultYear={currentYear}
         archiveBookstores={archiveBookstores}
         onSaved={handleSaved}
       />

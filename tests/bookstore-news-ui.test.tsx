@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/news",
 }));
 
-describe("BookstoreNewsClient Component", () => {
+describe("BookstoreNewsClient Component (Risograph Broadsheet)", () => {
   const sampleEntries: BookstoreNewsEntry[] = [
     {
       id: "news-birth-1",
@@ -74,7 +74,7 @@ describe("BookstoreNewsClient Component", () => {
     },
   ];
 
-  it("defaults to current year and shows Births and Obituaries in side-by-side columns", () => {
+  it("renders the bookstore-news banner, all Births & Obituaries side by side, and no search bar or year switcher", () => {
     render(
       <BookstoreNewsClient
         initialEntries={sampleEntries}
@@ -84,18 +84,27 @@ describe("BookstoreNewsClient Component", () => {
       />
     );
 
+    // Banner image wired to /images/bookstore-news.png
+    const banner = screen.getByAltText("Bookstore News") as HTMLImageElement;
+    expect(banner.getAttribute("src")).toBe("/images/bookstore-news.png");
+
+    // No search bar and no All Years button
+    expect(screen.queryByPlaceholderText(/Search shops/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: "All Years" })).toBeNull();
+
+    // Both columns visible with all entries across years
     expect(screen.getByTestId("births-column")).toBeDefined();
     expect(screen.getByTestId("obituaries-column")).toBeDefined();
     expect(screen.getByText("Paperbark Bookshop")).toBeDefined();
+    expect(screen.getByText("Marigold Books")).toBeDefined();
     expect(screen.getByText("Lantern Used Books")).toBeDefined();
     expect(screen.getByText("1985–2026 · 41 years")).toBeDefined();
-    // 2025 entry hidden until switched
-    expect(screen.queryByText("Marigold Books")).toBeNull();
+
     // Curator controls hidden when not admin
     expect(screen.queryByRole("button", { name: /Add News Entry/i })).toBeNull();
   });
 
-  it("switches years, filters columns, and shows curator controls when isAdmin=true", () => {
+  it("switches cleanly between Both Columns, Births, and Obituaries tabs and shows curator controls when isAdmin=true", () => {
     render(
       <BookstoreNewsClient
         initialEntries={sampleEntries}
@@ -107,19 +116,21 @@ describe("BookstoreNewsClient Component", () => {
 
     expect(screen.getByRole("button", { name: /Add News Entry/i })).toBeDefined();
 
-    // Switch to All Years
-    fireEvent.click(screen.getByRole("button", { name: "All Years" }));
-    expect(screen.getByText("Marigold Books")).toBeDefined();
-
-    // Filter to Obituaries only
-    fireEvent.click(screen.getByRole("button", { name: "Obituaries" }));
+    // Switch to Obituaries tab
+    fireEvent.click(screen.getByRole("tab", { name: "Obituaries" }));
     expect(screen.queryByTestId("births-column")).toBeNull();
     expect(screen.getByTestId("obituaries-column")).toBeDefined();
+    expect(screen.getByText("Lantern Used Books")).toBeDefined();
 
-    // Search filters entries
-    fireEvent.change(screen.getByPlaceholderText(/Search shops, cities, states/i), {
-      target: { value: "Nonexistent" },
-    });
-    expect(screen.queryByText("Lantern Used Books")).toBeNull();
+    // Switch to Births tab
+    fireEvent.click(screen.getByRole("tab", { name: "Births" }));
+    expect(screen.getByTestId("births-column")).toBeDefined();
+    expect(screen.queryByTestId("obituaries-column")).toBeNull();
+    expect(screen.getByText("Paperbark Bookshop")).toBeDefined();
+
+    // Switch back to Both Columns tab
+    fireEvent.click(screen.getByRole("tab", { name: "Both Columns" }));
+    expect(screen.getByTestId("births-column")).toBeDefined();
+    expect(screen.getByTestId("obituaries-column")).toBeDefined();
   });
 });
