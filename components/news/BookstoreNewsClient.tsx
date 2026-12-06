@@ -297,7 +297,7 @@ export function BookstoreNewsClient({
         <section className="w-full flex flex-col items-center text-center space-y-3.5">
           <h1 className="sr-only">Bookstore News — Births &amp; Obituaries</h1>
 
-          <div className="relative w-full max-w-2xl aspect-[1072/229] select-none mx-auto">
+          <div className="relative w-full max-w-5xl aspect-[1072/229] select-none mx-auto">
             <Image
               src="/images/bookstore-news.png"
               alt="Bookstore News"
