@@ -132,7 +132,7 @@ export function ExhibitGalleryClient({
         }
       }
 
-      // 1. Search query across title, bookstore name, city, state, country, and notes
+      // 1. Search query across title, bookstore name, former names, and location (excluding provenance notes & story blurbs)
       if (searching) {
         const q = search.toLowerCase().trim();
         const matchTitle = bm.title.toLowerCase().includes(q);
@@ -141,10 +141,8 @@ export function ExhibitGalleryClient({
         const matchCity = store?.city?.toLowerCase().includes(q);
         const matchState = store?.stateProvince?.toLowerCase().includes(q);
         const matchCountry = store?.country?.toLowerCase().includes(q);
-        const matchNotes = bm.acquisitionNotes?.toLowerCase().includes(q);
-        const matchTrivia = store?.historicalBlurb?.toLowerCase().includes(q);
 
-        if (!matchTitle && !matchStore && !matchFormerNames && !matchCity && !matchState && !matchCountry && !matchNotes && !matchTrivia) {
+        if (!matchTitle && !matchStore && !matchFormerNames && !matchCity && !matchState && !matchCountry) {
           return false;
         }
       }

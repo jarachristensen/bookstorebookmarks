@@ -169,8 +169,6 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
       const stateMatch = bm.bookstore?.stateProvince?.toLowerCase().includes(q);
       const countryMatch = bm.bookstore?.country?.toLowerCase().includes(q);
       const foundersMatch = bm.bookstore?.founders?.toLowerCase().includes(q);
-      const blurbMatch = bm.bookstore?.historicalBlurb.toLowerCase().includes(q);
-      const triviaMatch = bm.bookstore?.notablePatronsTrivia?.toLowerCase().includes(q);
 
       return (
         titleMatch ||
@@ -181,9 +179,7 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
         cityMatch ||
         stateMatch ||
         countryMatch ||
-        foundersMatch ||
-        blurbMatch ||
-        triviaMatch
+        foundersMatch
       );
     });
   }

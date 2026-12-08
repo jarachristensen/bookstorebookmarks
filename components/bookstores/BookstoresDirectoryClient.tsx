@@ -132,7 +132,6 @@ export function BookstoresDirectoryClient({
         const matchesCity = (store.city || "").toLowerCase().includes(q);
         const matchesState = store.stateProvince?.toLowerCase().includes(q);
         const matchesCountry = store.country?.toLowerCase().includes(q);
-        const matchesBlurb = (store.historicalBlurb || "").toLowerCase().includes(q);
         const matchesFounders = store.founders?.toLowerCase().includes(q);
         const matchesChain = store.chainName?.toLowerCase().includes(q);
         const matchesBranch = store.branchLabel?.toLowerCase().includes(q);
@@ -142,7 +141,6 @@ export function BookstoresDirectoryClient({
           matchesCity ||
           matchesState ||
           matchesCountry ||
-          matchesBlurb ||
           matchesFounders ||
           matchesChain ||
           matchesBranch

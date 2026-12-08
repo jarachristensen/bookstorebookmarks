@@ -140,6 +140,80 @@ describe("Formerly Known As Search & Display", () => {
     fireEvent.change(searchInput, { target: { value: "Smith's Used" } });
     expect(screen.getByText("The Owl Bookshop")).toBeTruthy();
   });
+
+  it("does not match unrelated bookmarks when query only appears in acquisitionNotes or historicalBlurb", () => {
+    const now = new Date().toISOString();
+    const bookmanStore = makeStore({
+      id: "the-bookman",
+      name: "The Bookman",
+      formerNames: null,
+      city: "Orange",
+      stateProvince: "CA",
+      historicalBlurb: "Beloved used bookstore in Orange, California.",
+    });
+    const unrelatedStore = makeStore({
+      id: "red-rock-books",
+      name: "Red Rock Books",
+      formerNames: null,
+      city: "Ridgecrest",
+      stateProvince: "CA",
+      historicalBlurb: "Mentioned alongside The Bookman in a 1998 California bookshop guide.",
+    });
+
+    const bookmanBm: BookmarkWithDetails = {
+      id: "bm-bookman",
+      bookstoreId: bookmanStore.id,
+      title: "The Bookman Classic",
+      accessionNo: "BM-BK-1",
+      frontImageUrl: "/images/placeholder-bookmark.png",
+      backImageUrl: null,
+      yearProduced: 1995,
+      material: "Cardstock",
+      dimensions: '2" × 6"',
+      condition: "Fine",
+      acquisitionDate: null,
+      acquisitionNotes: null,
+      isFeatured: false,
+      isBooksellerTicket: false,
+      tradeQuantity: 0,
+      tradeCondition: null,
+      tradePhotos: null,
+      displayOrder: 0,
+      accentColor: "#881337",
+      createdAt: now,
+      updatedAt: now,
+      bookstore: { ...bookmanStore, archivalMedia: [] },
+    };
+
+    const unrelatedBm: BookmarkWithDetails = {
+      ...bookmanBm,
+      id: "bm-red-rock",
+      bookstoreId: unrelatedStore.id,
+      title: "Red Rock Books Bookmark",
+      accessionNo: "BM-RR-1",
+      acquisitionNotes: "Donated by The Bookman in Orange, CA",
+      bookstore: { ...unrelatedStore, archivalMedia: [] },
+    };
+
+    render(
+      <ExhibitGalleryClient
+        initialBookmarks={[bookmanBm, unrelatedBm]}
+        filterOptions={{
+          cities: ["Orange", "Ridgecrest"],
+          states: ["CA"],
+          countries: ["United States"],
+          eras: [{ label: "All Eras", value: "all" }],
+          specialties: [],
+        }}
+      />
+    );
+
+    const searchInput = screen.getByPlaceholderText(/search bookmarks|search/i);
+    fireEvent.change(searchInput, { target: { value: "The Bookman" } });
+
+    expect(screen.getByAltText("The Bookman Classic")).toBeTruthy();
+    expect(screen.queryByAltText("Red Rock Books Bookmark")).toBeNull();
+  });
 });
 
 describe("BookstoreDetailView Lineage & Former Names", () => {
