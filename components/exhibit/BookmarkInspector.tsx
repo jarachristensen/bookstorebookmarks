@@ -79,6 +79,12 @@ export function BookmarkInspector({
       }`
     : null;
 
+  // Reset flip & detected aspect ratio if the inspected bookmark changes
+  useEffect(() => {
+    setIsFlipped(false);
+    setNaturalAspect(null);
+  }, [bookmark.id]);
+
   // Close popup on Escape key (unless fullscreen zoom lightbox is open)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -118,31 +124,36 @@ export function BookmarkInspector({
           }`}
           style={{ perspective: 1200 }}
         >
-          <motion.div
-            animate={{ rotateY: isFlipped ? 180 : 0 }}
-            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
-            style={{
-              transformStyle: "preserve-3d",
-              aspectRatio: `${effectiveAspectRatio}`,
-            }}
-            onClick={() => setIsFlipped(!isFlipped)}
+          <div
+            onClick={() => setIsFlipped((prev) => !prev)}
             title="Tap bookmark to flip front / back"
+            style={{ aspectRatio: `${effectiveAspectRatio}` }}
             className={
               isLandscape
-                ? "relative cursor-pointer select-none group w-full max-w-[660px] h-auto max-h-[235px]"
-                : "relative cursor-pointer select-none group h-full max-w-[260px] w-auto"
+                ? "relative cursor-pointer select-none w-full max-w-[660px] h-auto max-h-[235px]"
+                : "relative cursor-pointer select-none h-full max-w-[260px] w-auto"
             }
           >
-            {/* FRONT SIDE (Recto) */}
-            <div
-              className="absolute inset-0 w-full h-full flex items-center justify-center"
+            {/* FRONT SIDE (Recto) — animated independently to avoid Safari/WebKit preserve-3d + filter disappearing bugs */}
+            <motion.div
+              initial={false}
+              animate={{
+                rotateY: isFlipped ? 180 : 0,
+                opacity: isFlipped ? 0 : 1,
+              }}
+              transition={{
+                rotateY: { duration: 0.55, ease: [0.23, 1, 0.32, 1] },
+                opacity: { duration: 0.01, delay: 0.16 },
+              }}
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
-                transformStyle: "preserve-3d",
+                pointerEvents: isFlipped ? "none" : "auto",
+                zIndex: isFlipped ? 0 : 2,
               }}
+              className="absolute inset-0 w-full h-full flex items-center justify-center"
             >
-              <div className="relative w-full h-full flex items-center justify-center riso-bookmark-float">
+              <div className="relative w-full h-full flex items-center justify-center">
                 <Image
                   src={bookmark.frontImageUrl}
                   alt={`${bookmark.title} - Recto (Front)`}
@@ -154,7 +165,7 @@ export function BookmarkInspector({
                       setNaturalAspect(target.naturalWidth / target.naturalHeight);
                     }
                   }}
-                  className="object-contain object-center"
+                  className="object-contain object-center drop-shadow-[0_12px_18px_rgba(28,25,23,0.22)]"
                   sizes={
                     isLandscape
                       ? "(max-width: 640px) 90vw, 660px"
@@ -163,26 +174,36 @@ export function BookmarkInspector({
                   priority
                 />
               </div>
-            </div>
+            </motion.div>
 
             {/* BACK SIDE (Verso) */}
-            <div
-              className="absolute inset-0 w-full h-full flex items-center justify-center"
+            <motion.div
+              initial={false}
+              animate={{
+                rotateY: isFlipped ? 0 : -180,
+                opacity: isFlipped ? 1 : 0,
+              }}
+              transition={{
+                rotateY: { duration: 0.55, ease: [0.23, 1, 0.32, 1] },
+                opacity: { duration: 0.01, delay: 0.16 },
+              }}
               style={{
                 backfaceVisibility: "hidden",
                 WebkitBackfaceVisibility: "hidden",
-                transformStyle: "preserve-3d",
-                transform: "rotateY(180deg)",
+                pointerEvents: isFlipped ? "auto" : "none",
+                zIndex: isFlipped ? 2 : 0,
               }}
+              className="absolute inset-0 w-full h-full flex items-center justify-center"
             >
-              <div className="relative w-full h-full flex items-center justify-center riso-bookmark-float">
+              <div className="relative w-full h-full flex items-center justify-center">
                 {bookmark.backImageUrl ? (
                   <Image
                     src={bookmark.backImageUrl}
                     alt={`${bookmark.title} - Verso (Back)`}
                     fill
                     unoptimized
-                    className="object-contain object-center"
+                    priority
+                    className="object-contain object-center drop-shadow-[0_12px_18px_rgba(28,25,23,0.22)]"
                     sizes={
                       isLandscape
                         ? "(max-width: 640px) 90vw, 660px"
@@ -201,8 +222,8 @@ export function BookmarkInspector({
                   </div>
                 )}
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
 
         {/* Clean Risograph Pill Controls Underneath (Zero overlays covering the bookmark!) */}
