@@ -109,7 +109,17 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
       try {
         const parsed = JSON.parse(initialData.locations);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map((loc, idx) =>
+            idx === 0
+              ? {
+                  ...loc,
+                  streetAddress: loc.streetAddress?.trim() || initialData.streetAddress || "",
+                  city: loc.city?.trim() || initialData.city || "",
+                  stateProvince: loc.stateProvince?.trim() || initialData.stateProvince || "",
+                  country: loc.country?.trim() || initialData.country || "United States",
+                }
+              : loc
+          );
         }
       } catch {}
     }
@@ -735,7 +745,28 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
       const isOnline = storeType === "online";
       const isChain = storeType === "chain";
       const primaryLoc = locations[0];
-      const hasAnyPhysicalLocation = locations.some(
+      const resolvedCity = isOnline ? "" : (primaryLoc?.city?.trim() || city.trim());
+      const resolvedState = isOnline
+        ? null
+        : (primaryLoc?.stateProvince?.trim() || stateProvince.trim() || null);
+      const resolvedCountry = isOnline
+        ? (country.trim() || "United States")
+        : (primaryLoc?.country?.trim() || country.trim() || "United States");
+      const resolvedStreet = isOnline
+        ? null
+        : (primaryLoc?.streetAddress?.trim() || streetAddress.trim() || null);
+      const normalizedLocations = locations.map((loc, idx) =>
+        idx === 0
+          ? {
+              ...loc,
+              streetAddress: loc.streetAddress?.trim() || resolvedStreet || "",
+              city: loc.city?.trim() || resolvedCity,
+              stateProvince: loc.stateProvince?.trim() || resolvedState || "",
+              country: loc.country?.trim() || resolvedCountry,
+            }
+          : loc
+      );
+      const hasAnyPhysicalLocation = normalizedLocations.some(
         (l) => Boolean(l.streetAddress?.trim() || l.city?.trim())
       );
       const payload = {
@@ -745,21 +776,15 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
           storeType,
           formerNames: formerNames.trim() || null,
           predecessorId: predecessorId || null,
-          city: isOnline ? "" : (primaryLoc?.city?.trim() || city.trim()),
-          stateProvince: isOnline
-            ? null
-            : (primaryLoc?.stateProvince?.trim() || stateProvince.trim() || null),
-          country: isOnline
-            ? (country.trim() || "United States")
-            : (primaryLoc?.country?.trim() || country.trim() || "United States"),
-          streetAddress: isOnline
-            ? null
-            : (primaryLoc?.streetAddress?.trim() || streetAddress.trim() || null),
+          city: resolvedCity,
+          stateProvince: resolvedState,
+          country: resolvedCountry,
+          streetAddress: resolvedStreet,
           locations: isOnline
             ? null
             : isChain && !hasAnyPhysicalLocation
               ? null
-              : locations,
+              : normalizedLocations,
           isFlagship: isFlagship,
           flagshipId: isFlagship ? null : flagshipId || null,
           chainName: chainName.trim() || null,
