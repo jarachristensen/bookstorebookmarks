@@ -18,9 +18,9 @@ export function FormattedText({
     if (!text) return "";
     try {
       if (inline) {
-        return marked.parseInline(text) as string;
+        return marked.parseInline(text, { breaks: true, gfm: true }) as string;
       }
-      return marked.parse(text) as string;
+      return marked.parse(text, { breaks: true, gfm: true }) as string;
     } catch {
       return text;
     }

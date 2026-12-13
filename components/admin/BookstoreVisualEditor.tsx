@@ -49,7 +49,7 @@ import {
   Search,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { marked } from "marked";
+import { MarkdownRenderer } from "@/components/exhibit/MarkdownRenderer";
 import { FindImagesModal, SelectedImagePayload } from "./FindImagesModal";
 
 
@@ -1665,11 +1665,12 @@ export function BookstoreVisualEditor({ initialData }: BookstoreVisualEditorProp
                 </p>
               </div>
             ) : (
-              <div
-                className="font-serif text-sm sm:text-base text-stone-700 leading-relaxed prose prose-stone max-w-none"
-                dangerouslySetInnerHTML={{
-                  __html: marked.parse(historicalBlurb || "*No historical narrative provided yet. Click 'Edit History Text' to add one.*") as string,
-                }}
+              <MarkdownRenderer
+                content={
+                  historicalBlurb ||
+                  "*No historical narrative provided yet. Click 'Edit History Text' to add one.*"
+                }
+                className="text-sm sm:text-base text-stone-700"
               />
             )}
           </section>

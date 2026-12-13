@@ -199,4 +199,20 @@ describe("BookstoreDetailView Risograph Redesign", () => {
       screen.getByText(/Beloved Los Angeles music and bookshop on Franklin Ave/i)
     ).toBeTruthy();
   });
+
+  it("renders multi-paragraph bookstore history as separate styled paragraphs and preserves line breaks", () => {
+    const store = makeStore({
+      historicalBlurb:
+        "First paragraph about the store.\n\nSecond paragraph with a break.\nNext line inside second paragraph.",
+    });
+
+    const { container } = render(<BookstoreDetailView bookstore={store} />);
+    const proseEl = container.querySelector(".archival-prose");
+    expect(proseEl).toBeTruthy();
+
+    const paragraphs = proseEl?.querySelectorAll("p") || [];
+    expect(paragraphs.length).toBe(2);
+    expect(paragraphs[0].textContent).toBe("First paragraph about the store.");
+    expect(paragraphs[1].querySelector("br")).toBeTruthy();
+  });
 });

@@ -26,7 +26,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { marked } from "marked";
+import { MarkdownRenderer } from "@/components/exhibit/MarkdownRenderer";
 import {
   resolveStorefrontImage,
   DEFAULT_STOREFRONT_IMAGE,
@@ -728,11 +728,9 @@ export function BookstoreDetailView({
 
                 <div className="flex-1 space-y-4 min-w-0 w-full">
                   {cleanedBlurb && (
-                    <div
-                      className="font-serif text-sm sm:text-base text-stone-800 leading-relaxed prose prose-stone max-w-none"
-                      dangerouslySetInnerHTML={{
-                        __html: marked.parse(cleanedBlurb) as string,
-                      }}
+                    <MarkdownRenderer
+                      content={cleanedBlurb}
+                      className="text-sm sm:text-base text-stone-800"
                     />
                   )}
 

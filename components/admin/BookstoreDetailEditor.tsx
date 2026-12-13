@@ -31,7 +31,7 @@ import {
   Network,
   Globe,
 } from "lucide-react";
-import { marked } from "marked";
+import { MarkdownRenderer } from "@/components/exhibit/MarkdownRenderer";
 
 export interface BookstoreDetailEditorProps {
   initialData?: BookstoreWithDetails;
@@ -1140,12 +1140,12 @@ export function BookstoreDetailEditor({
             />
           </div>
         ) : (
-          <div
-            className="p-6 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] font-serif text-sm text-stone-900 leading-relaxed prose prose-stone max-w-none"
-            dangerouslySetInnerHTML={{
-              __html: marked.parse(formData.historicalBlurb || "") as string,
-            }}
-          />
+          <div className="p-6 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5]">
+            <MarkdownRenderer
+              content={formData.historicalBlurb || ""}
+              className="text-sm text-stone-900"
+            />
+          </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
