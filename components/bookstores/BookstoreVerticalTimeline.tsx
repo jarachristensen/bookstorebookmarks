@@ -105,16 +105,6 @@ export function BookstoreVerticalTimeline({
     return null;
   }, [customEvents, bookstore.timelineEvents]);
 
-  // Find primary storefront image for Grand Opening link
-  const storefrontMedia = useMemo(() => {
-    return (
-      bookstore.archivalMedia?.find((m) => m.isStorefront) ||
-      bookstore.archivalMedia?.find((m) => m.mediaType === "photo") ||
-      bookstore.archivalMedia?.[0] ||
-      null
-    );
-  }, [bookstore.archivalMedia]);
-
   // Build timeline events dynamically
   const timelineEvents: TimelineEvent[] = useMemo(() => {
     // If customEvents prop is explicitly provided, ALWAYS respect it (even if empty)!
@@ -146,8 +136,6 @@ export function BookstoreVerticalTimeline({
               displayOrder: 0,
               createdAt: new Date().toISOString(),
             };
-          } else if (ev.type === "opening" && storefrontMedia) {
-            attachedMedia = storefrontMedia;
           }
 
           return {
@@ -167,7 +155,7 @@ export function BookstoreVerticalTimeline({
     // Default dynamic compilation:
     const events: TimelineEvent[] = [];
 
-    // 1. Grand Opening / Founding Event
+    // 1. Grand Opening / Founding Event (no auto-attached photo unless explicitly linked)
     const primaryAddress = parsedLocations[0]?.streetAddress || bookstore.streetAddress || "";
     const cleanCity = (bookstore.city || "").trim();
     events.push({
@@ -182,7 +170,7 @@ export function BookstoreVerticalTimeline({
           ? `Established in ${cleanCity}`
           : `Founded in ${bookstore.yearOpened}`,
       type: "opening",
-      media: storefrontMedia,
+      media: null,
     });
 
     // 2. Multi-Location / Relocation Events
@@ -315,7 +303,7 @@ export function BookstoreVerticalTimeline({
     }
 
     return events.sort((a, b) => a.year - b.year);
-  }, [bookstore, storedCustomEvents, parsedLocations, storefrontMedia, availableStorefronts, customEvents]);
+  }, [bookstore, storedCustomEvents, parsedLocations, availableStorefronts, customEvents]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);

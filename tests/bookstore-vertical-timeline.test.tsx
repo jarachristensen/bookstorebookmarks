@@ -186,6 +186,40 @@ describe("BookstoreVerticalTimeline Component", () => {
     expect(screen.getByText(/Branch Opened: Books West Atascadero/i)).toBeDefined();
     expect(screen.getByText(/6500 Morro Rd, Atascadero/i)).toBeDefined();
   });
+
+  it("does not auto-attach uploaded photos to the opening timeline event when unlinked", () => {
+    const storeWithUnlinkedOpening: any = {
+      id: "bs-unlinked",
+      name: "Lantern Books",
+      city: "Denver",
+      yearOpened: 1985,
+      isStillOperating: true,
+      locations: null,
+      archivalMedia: [
+        {
+          id: "media-recent-photo",
+          imageUrl: "/uploads/recent-interior.jpg",
+          caption: "Newly Uploaded Photo",
+          isStorefront: true,
+          mediaType: "photo",
+        },
+      ],
+      timelineEvents: JSON.stringify([
+        {
+          id: "ev-open-1",
+          year: 1985,
+          label: "Grand Opening",
+          description: "Opened on Colfax Ave.",
+          type: "opening",
+        },
+      ]),
+    };
+
+    render(<BookstoreVerticalTimeline bookstore={storeWithUnlinkedOpening} />);
+
+    expect(screen.getByText("Grand Opening")).toBeDefined();
+    expect(screen.queryByAltText(/Newly Uploaded Photo/i)).toBeNull();
+  });
 });
 
 
