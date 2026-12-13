@@ -672,31 +672,44 @@ export function BookstoreDetailView({
       </div>
 
       {/* 5. Colorful Mottled Risograph Tabs for Everything Else */}
-      <section className="space-y-7">
+      <section className="space-y-6">
         <div
           role="tablist"
           aria-label="Bookstore details"
-          className="flex flex-wrap items-center justify-center gap-3"
+          className="flex flex-wrap items-center justify-center gap-3.5 sm:gap-4"
         >
           {tabs.map((tab) => {
             const isActive = effectiveTab === tab.id;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`riso-mottle riso-pill px-5 py-2 text-xs font-mono font-bold uppercase tracking-wider cursor-pointer transition-all ${tab.rotate}`}
-                style={{
-                  backgroundColor: isActive ? tab.onBg : tab.offBg,
-                  color: isActive ? tab.onText : tab.offText,
-                  transform: isActive ? "scale(1.05)" : undefined,
-                  boxShadow: isActive ? "3px 3px 0px rgba(28, 25, 23, 0.16)" : "none",
-                }}
-              >
-                {tab.label}
-              </button>
+              <div key={tab.id} className="flex flex-col items-center">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`riso-mottle riso-pill font-mono font-bold uppercase tracking-wider cursor-pointer transition-all duration-200 ${
+                    isActive
+                      ? "px-7 py-2.5 sm:px-8 sm:py-3 text-sm sm:text-[15px] -translate-y-0.5 ring-2 ring-stone-900/80 ring-offset-2 ring-offset-[#FAF8F5]"
+                      : `px-5 py-2 sm:px-6 sm:py-2.5 text-xs sm:text-[13px] opacity-75 hover:opacity-100 hover:-translate-y-0.5 border border-stone-900/10 ${tab.rotate}`
+                  }`}
+                  style={{
+                    backgroundColor: isActive ? tab.onBg : tab.offBg,
+                    color: isActive ? tab.onText : tab.offText,
+                    boxShadow: isActive
+                      ? "4px 4px 0px rgba(28, 25, 23, 0.28)"
+                      : "none",
+                  }}
+                >
+                  {tab.label}
+                </button>
+                <span
+                  aria-hidden="true"
+                  className={`mt-1.5 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] transition-opacity duration-200 ${
+                    isActive ? "opacity-100" : "opacity-0"
+                  }`}
+                  style={{ borderTopColor: tab.onBg }}
+                />
+              </div>
             );
           })}
         </div>
