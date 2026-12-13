@@ -21,11 +21,16 @@ import { eq, and } from "drizzle-orm";
 import { ensureDb } from "./queries";
 import { serializeTradePhotos } from "@/lib/utils/trade-photos";
 import { normalizeStoreType, StoreType } from "@/lib/utils/store-type";
+import {
+  parseAdditionalBookstoreIds,
+  serializeAdditionalBookstoreIds,
+} from "@/lib/utils/additional-bookstores";
 
 export interface FullBookmarkInput {
   bookmark: {
     id?: string;
     bookstoreId?: string;
+    additionalBookstoreIds?: string[] | string | null;
     title: string;
     accessionNo?: string;
     frontImageUrl: string;
@@ -454,9 +459,15 @@ export async function saveBookmarkAndBookstore(data: FullBookmarkInput): Promise
       ? serializeTradePhotos(data.bookmark.tradePhotos)
       : (existingBookmark?.tradePhotos ?? null);
 
+  const resolvedAdditionalBookstoreIds =
+    data.bookmark.additionalBookstoreIds !== undefined
+      ? serializeAdditionalBookstoreIds(data.bookmark.additionalBookstoreIds, bookstoreId)
+      : serializeAdditionalBookstoreIds(existingBookmark?.additionalBookstoreIds, bookstoreId);
+
   const bookmarkValues = {
     id: bookmarkId,
     bookstoreId: bookstoreId,
+    additionalBookstoreIds: resolvedAdditionalBookstoreIds,
     title: data.bookmark.title,
     accessionNo: accessionNo,
     frontImageUrl: data.bookmark.frontImageUrl,
@@ -710,9 +721,41 @@ export async function deleteBookmark(bookmarkId: string): Promise<boolean> {
 }
 
 /**
- * Delete a bookstore by ID (cascades to associated bookmarks and media).
+ * Delete a bookstore by ID.
+ * Preserves multi-store bookmarks by promoting an additional linked store if this was the primary store,
+ * and strips this store ID from any other bookmark's additionalBookstoreIds.
  */
 export async function deleteBookstore(bookstoreId: string): Promise<boolean> {
+  await ensureDb();
+  const now = new Date().toISOString();
+  const allBms = await db.select().from(bookmarks);
+
+  for (const bm of allBms) {
+    const extras = parseAdditionalBookstoreIds(bm.additionalBookstoreIds, bm.bookstoreId);
+
+    if (bm.bookstoreId === bookstoreId && extras.length > 0) {
+      // Promote first additional linked store so the shared bookmark isn't cascade-deleted
+      const [newPrimary, ...remainingExtras] = extras;
+      await db
+        .update(bookmarks)
+        .set({
+          bookstoreId: newPrimary,
+          additionalBookstoreIds: serializeAdditionalBookstoreIds(remainingExtras, newPrimary),
+          updatedAt: now,
+        })
+        .where(eq(bookmarks.id, bm.id));
+    } else if (extras.includes(bookstoreId)) {
+      const remaining = extras.filter((id) => id !== bookstoreId);
+      await db
+        .update(bookmarks)
+        .set({
+          additionalBookstoreIds: serializeAdditionalBookstoreIds(remaining, bm.bookstoreId),
+          updatedAt: now,
+        })
+        .where(eq(bookmarks.id, bm.id));
+    }
+  }
+
   await db.delete(bookstores).where(eq(bookstores.id, bookstoreId));
   return true;
 }

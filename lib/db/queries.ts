@@ -22,6 +22,10 @@ import { autoSyncStorefronts } from "@/lib/utils/storefront-sync";
 import { compareBookstoresAlphabetically } from "@/lib/utils/sorting";
 import { computeMissingUSStates, MissingUSStatesResult } from "@/lib/utils/us-states";
 import { normalizeStoreType } from "@/lib/utils/store-type";
+import {
+  parseAdditionalBookstoreIds,
+  bookmarkBelongsToStore,
+} from "@/lib/utils/additional-bookstores";
 
 let dbInitPromise: Promise<void> | null = null;
 export async function ensureDb() {
@@ -78,10 +82,11 @@ export interface FilterOptions {
 
 export type BookmarkWithDetails = Bookmark & {
   bookstore: (Bookstore & { archivalMedia: ArchivalMedia[] }) | null;
+  additionalBookstores?: Bookstore[];
 };
 
 export type BookstoreWithDetails = Bookstore & {
-  bookmarks: Bookmark[];
+  bookmarks: (Bookmark & { additionalBookstores?: Bookstore[] })[];
   archivalMedia: ArchivalMedia[];
   flagshipStore?: (Bookstore & { archivalMedia?: ArchivalMedia[] }) | null;
   branches?: (Bookstore & { archivalMedia?: ArchivalMedia[] })[];
@@ -106,32 +111,59 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
     bookstoreMap.set(store.id, { ...store, archivalMedia: media });
   }
 
-  let results: BookmarkWithDetails[] = allBookmarks.map((bm) => ({
-    ...bm,
-    bookstore: bookstoreMap.get(bm.bookstoreId) || null,
-  }));
+  let results: BookmarkWithDetails[] = allBookmarks.map((bm) => {
+    const extraIds = parseAdditionalBookstoreIds(bm.additionalBookstoreIds, bm.bookstoreId);
+    const additionalBookstores = extraIds
+      .map((storeId) => bookstoreMap.get(storeId))
+      .filter((s): s is Bookstore & { archivalMedia: ArchivalMedia[] } => Boolean(s));
+
+    return {
+      ...bm,
+      bookstore: bookstoreMap.get(bm.bookstoreId) || null,
+      additionalBookstores,
+    };
+  });
 
   if (!filters) return results;
 
   const { search, city, state, country, era, status, specialty } = filters;
 
+  const getLinkedStores = (bm: BookmarkWithDetails): Bookstore[] => {
+    const list: Bookstore[] = [];
+    if (bm.bookstore) list.push(bm.bookstore);
+    if (bm.additionalBookstores && bm.additionalBookstores.length > 0) {
+      list.push(...bm.additionalBookstores);
+    }
+    return list;
+  };
+
   if (country && country !== "all") {
-    results = results.filter((bm) => bm.bookstore?.country?.toLowerCase() === country.toLowerCase());
+    results = results.filter((bm) =>
+      getLinkedStores(bm).some((s) => s.country?.toLowerCase() === country.toLowerCase())
+    );
   }
 
   if (state && state !== "all") {
-    results = results.filter((bm) => bm.bookstore?.stateProvince?.toLowerCase() === state.toLowerCase());
+    results = results.filter((bm) =>
+      getLinkedStores(bm).some((s) => s.stateProvince?.toLowerCase() === state.toLowerCase())
+    );
   }
 
   if (city && city !== "all") {
-    results = results.filter((bm) => bm.bookstore?.city.toLowerCase() === city.toLowerCase());
+    results = results.filter((bm) =>
+      getLinkedStores(bm).some((s) => (s.city || "").toLowerCase() === city.toLowerCase())
+    );
   }
 
   if (status && status !== "all") {
     if (status === "open") {
-      results = results.filter((bm) => bm.bookstore?.isStillOperating === true);
+      results = results.filter((bm) =>
+        getLinkedStores(bm).some((s) => s.isStillOperating === true)
+      );
     } else if (status === "historic") {
-      results = results.filter((bm) => bm.bookstore?.isStillOperating === false);
+      results = results.filter((bm) =>
+        getLinkedStores(bm).some((s) => s.isStillOperating === false)
+      );
     }
   }
 
@@ -146,15 +178,17 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
   }
 
   if (specialty && specialty !== "all") {
-    results = results.filter((bm) => {
-      if (!bm.bookstore?.specialties) return false;
-      try {
-        const specs: string[] = JSON.parse(bm.bookstore.specialties);
-        return specs.some((s) => s.toLowerCase().includes(specialty.toLowerCase()));
-      } catch {
-        return false;
-      }
-    });
+    results = results.filter((bm) =>
+      getLinkedStores(bm).some((s) => {
+        if (!s.specialties) return false;
+        try {
+          const specs: string[] = JSON.parse(s.specialties);
+          return specs.some((sp) => sp.toLowerCase().includes(specialty.toLowerCase()));
+        } catch {
+          return false;
+        }
+      })
+    );
   }
 
   if (search && search.trim() !== "") {
@@ -163,24 +197,17 @@ export async function getBookmarksWithBookstores(filters?: FilterOptions): Promi
       const titleMatch = bm.title.toLowerCase().includes(q);
       const accessionMatch = bm.accessionNo.toLowerCase().includes(q);
       const materialMatch = bm.material.toLowerCase().includes(q);
-      const storeNameMatch = bm.bookstore?.name.toLowerCase().includes(q);
-      const formerNamesMatch = bm.bookstore?.formerNames?.toLowerCase().includes(q);
-      const cityMatch = bm.bookstore?.city?.toLowerCase().includes(q);
-      const stateMatch = bm.bookstore?.stateProvince?.toLowerCase().includes(q);
-      const countryMatch = bm.bookstore?.country?.toLowerCase().includes(q);
-      const foundersMatch = bm.bookstore?.founders?.toLowerCase().includes(q);
-
-      return (
-        titleMatch ||
-        accessionMatch ||
-        materialMatch ||
-        storeNameMatch ||
-        formerNamesMatch ||
-        cityMatch ||
-        stateMatch ||
-        countryMatch ||
-        foundersMatch
+      const linkedMatch = getLinkedStores(bm).some(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          Boolean(s.formerNames?.toLowerCase().includes(q)) ||
+          Boolean(s.city?.toLowerCase().includes(q)) ||
+          Boolean(s.stateProvince?.toLowerCase().includes(q)) ||
+          Boolean(s.country?.toLowerCase().includes(q)) ||
+          Boolean(s.founders?.toLowerCase().includes(q))
       );
+
+      return titleMatch || accessionMatch || materialMatch || linkedMatch;
     });
   }
 
@@ -201,8 +228,19 @@ export async function getTradeBookmarks(): Promise<BookmarkWithDetails[]> {
  */
 export async function getMissingUSStates(): Promise<MissingUSStatesResult> {
   await ensureDb();
-  const allBookmarks = await db.select({ bookstoreId: bookmarks.bookstoreId }).from(bookmarks);
-  const representedStoreIds = new Set(allBookmarks.map((b) => b.bookstoreId));
+  const allBookmarks = await db
+    .select({
+      bookstoreId: bookmarks.bookstoreId,
+      additionalBookstoreIds: bookmarks.additionalBookstoreIds,
+    })
+    .from(bookmarks);
+  const representedStoreIds = new Set<string>();
+  for (const b of allBookmarks) {
+    representedStoreIds.add(b.bookstoreId);
+    for (const extraId of parseAdditionalBookstoreIds(b.additionalBookstoreIds, b.bookstoreId)) {
+      representedStoreIds.add(extraId);
+    }
+  }
 
   if (representedStoreIds.size === 0) {
     return computeMissingUSStates([]);
@@ -254,9 +292,22 @@ export async function getBookmarkBySlug(slug: string): Promise<BookmarkWithDetai
     orderBy: [asc(archivalMedia.displayOrder)],
   });
 
+  const extraIds = parseAdditionalBookstoreIds(bm.additionalBookstoreIds, bm.bookstoreId);
+  let additionalBookstores: Bookstore[] = [];
+  if (extraIds.length > 0) {
+    const foundExtras = await db.query.bookstores.findMany({
+      where: inArray(bookstores.id, extraIds),
+    });
+    const extraMap = new Map(foundExtras.map((s) => [s.id, s]));
+    additionalBookstores = extraIds
+      .map((eid) => extraMap.get(eid))
+      .filter((s): s is Bookstore => Boolean(s));
+  }
+
   return {
     ...bm,
     bookstore: store ? { ...store, archivalMedia: media } : null,
+    additionalBookstores,
   };
 }
 
@@ -294,7 +345,7 @@ export async function getAllBookstores(): Promise<BookstoreWithDetails[]> {
 
   return allStores.map((store) => ({
     ...store,
-    bookmarks: allBookmarks.filter((bm) => bm.bookstoreId === store.id),
+    bookmarks: allBookmarks.filter((bm) => bookmarkBelongsToStore(bm, store.id)),
     archivalMedia: allMedia.filter((m) => m.bookstoreId === store.id),
     flagshipStore: store.flagshipId ? storeMap.get(store.flagshipId) || null : null,
     branches: allStores.filter((s) => s.flagshipId === store.id),
@@ -314,9 +365,42 @@ export async function getBookstoreById(id: string): Promise<BookstoreWithDetails
 
   if (!store) return null;
 
-  const bms = await db.query.bookmarks.findMany({
-    where: eq(bookmarks.bookstoreId, id),
+  const allBms = await db.query.bookmarks.findMany({
     orderBy: [asc(bookmarks.displayOrder)],
+  });
+  const matchedBms = allBms.filter((bm) => bookmarkBelongsToStore(bm, id));
+
+  // Resolve all peer stores linked to any multi-store bookmark on this page
+  const peerStoreIdSet = new Set<string>();
+  for (const bm of matchedBms) {
+    if (bm.bookstoreId !== id) peerStoreIdSet.add(bm.bookstoreId);
+    for (const extraId of parseAdditionalBookstoreIds(bm.additionalBookstoreIds, bm.bookstoreId)) {
+      if (extraId !== id) peerStoreIdSet.add(extraId);
+    }
+  }
+  const peerStoreMap = new Map<string, Bookstore>();
+  if (peerStoreIdSet.size > 0) {
+    const peerStores = await db.query.bookstores.findMany({
+      where: inArray(bookstores.id, Array.from(peerStoreIdSet)),
+    });
+    for (const ps of peerStores) {
+      peerStoreMap.set(ps.id, ps);
+    }
+  }
+
+  const bms = matchedBms.map((bm) => {
+    const otherIds: string[] = [];
+    if (bm.bookstoreId !== id) otherIds.push(bm.bookstoreId);
+    for (const extraId of parseAdditionalBookstoreIds(bm.additionalBookstoreIds, bm.bookstoreId)) {
+      if (extraId !== id && !otherIds.includes(extraId)) otherIds.push(extraId);
+    }
+    const additionalBookstores = otherIds
+      .map((oid) => peerStoreMap.get(oid))
+      .filter((s): s is Bookstore => Boolean(s));
+    return {
+      ...bm,
+      additionalBookstores,
+    };
   });
 
   const media = await db.query.archivalMedia.findMany({

@@ -85,18 +85,29 @@ export function ExhibitGalleryClient({
     setShuffledBookmarks(shuffleArray(initialBookmarks));
   }, [initialBookmarks]);
 
-  // Unique bookstores count
+  // Unique bookstores count (primary + additionally linked stores)
   const totalBookstores = useMemo(() => {
-    return new Set(initialBookmarks.map((b) => b.bookstoreId)).size;
+    const storeIds = new Set<string>();
+    for (const b of initialBookmarks) {
+      if (b.bookstoreId) storeIds.add(b.bookstoreId);
+      for (const extra of b.additionalBookstores || []) {
+        if (extra?.id) storeIds.add(extra.id);
+      }
+    }
+    return storeIds.size;
   }, [initialBookmarks]);
 
   // Dynamic available states based on selected country
   const availableStates = useMemo(() => {
     const set = new Set<string>();
     initialBookmarks.forEach((bm) => {
-      const matchCountry = country === "all" || bm.bookstore?.country?.toLowerCase() === country.toLowerCase();
-      if (matchCountry && bm.bookstore?.stateProvince) {
-        set.add(bm.bookstore.stateProvince);
+      const linkedStores = [bm.bookstore, ...(bm.additionalBookstores || [])].filter(Boolean);
+      for (const s of linkedStores) {
+        const matchCountry =
+          country === "all" || s?.country?.toLowerCase() === country.toLowerCase();
+        if (matchCountry && s?.stateProvince) {
+          set.add(s.stateProvince);
+        }
       }
     });
     if (set.size === 0 && filterOptions.states) {
@@ -109,10 +120,15 @@ export function ExhibitGalleryClient({
   const availableCities = useMemo(() => {
     const set = new Set<string>();
     initialBookmarks.forEach((bm) => {
-      const matchCountry = country === "all" || bm.bookstore?.country?.toLowerCase() === country.toLowerCase();
-      const matchState = state === "all" || bm.bookstore?.stateProvince?.toLowerCase() === state.toLowerCase();
-      if (matchCountry && matchState && bm.bookstore?.city) {
-        set.add(bm.bookstore.city);
+      const linkedStores = [bm.bookstore, ...(bm.additionalBookstores || [])].filter(Boolean);
+      for (const s of linkedStores) {
+        const matchCountry =
+          country === "all" || s?.country?.toLowerCase() === country.toLowerCase();
+        const matchState =
+          state === "all" || s?.stateProvince?.toLowerCase() === state.toLowerCase();
+        if (matchCountry && matchState && s?.city) {
+          set.add(s.city);
+        }
       }
     });
     return Array.from(set).sort();
@@ -122,12 +138,14 @@ export function ExhibitGalleryClient({
   const filteredBookmarks = useMemo(() => {
     const searching = search.trim() !== "";
     return shuffledBookmarks.filter((bm) => {
-      const store = bm.bookstore;
+      const linkedStores = [bm.bookstore, ...(bm.additionalBookstores || [])].filter(Boolean);
 
       // 0. Store Type filter (automatically bypassed during search so all store types are searchable)
       if (!searching && storeTypeFilter !== "all") {
-        const bmStoreType = normalizeStoreType(store?.storeType);
-        if (bmStoreType !== storeTypeFilter) {
+        const matchesType = linkedStores.some(
+          (s) => normalizeStoreType(s?.storeType) === storeTypeFilter
+        );
+        if (!matchesType) {
           return false;
         }
       }
@@ -136,37 +154,46 @@ export function ExhibitGalleryClient({
       if (searching) {
         const q = search.toLowerCase().trim();
         const matchTitle = bm.title.toLowerCase().includes(q);
-        const matchStore = store?.name.toLowerCase().includes(q);
-        const matchFormerNames = store?.formerNames?.toLowerCase().includes(q);
-        const matchCity = store?.city?.toLowerCase().includes(q);
-        const matchState = store?.stateProvince?.toLowerCase().includes(q);
-        const matchCountry = store?.country?.toLowerCase().includes(q);
+        const matchAnyStore = linkedStores.some(
+          (s) =>
+            s?.name.toLowerCase().includes(q) ||
+            s?.formerNames?.toLowerCase().includes(q) ||
+            s?.city?.toLowerCase().includes(q) ||
+            s?.stateProvince?.toLowerCase().includes(q) ||
+            s?.country?.toLowerCase().includes(q)
+        );
 
-        if (!matchTitle && !matchStore && !matchFormerNames && !matchCity && !matchState && !matchCountry) {
+        if (!matchTitle && !matchAnyStore) {
           return false;
         }
       }
 
       // 2. Country filter
-      if (country !== "all" && store?.country?.toLowerCase() !== country.toLowerCase()) {
+      if (
+        country !== "all" &&
+        !linkedStores.some((s) => s?.country?.toLowerCase() === country.toLowerCase())
+      ) {
         return false;
       }
 
       // 3. State filter
-      if (state !== "all" && store?.stateProvince?.toLowerCase() !== state.toLowerCase()) {
+      if (
+        state !== "all" &&
+        !linkedStores.some((s) => s?.stateProvince?.toLowerCase() === state.toLowerCase())
+      ) {
         return false;
       }
 
       // 4. City filter
-      if (city !== "all" && store?.city !== city) {
+      if (city !== "all" && !linkedStores.some((s) => s?.city === city)) {
         return false;
       }
 
       // 5. Status filter (open vs historic/closed)
-      if (status === "open" && !store?.isStillOperating) {
+      if (status === "open" && !linkedStores.some((s) => s?.isStillOperating)) {
         return false;
       }
-      if (status === "historic" && store?.isStillOperating) {
+      if (status === "historic" && !linkedStores.some((s) => !s?.isStillOperating)) {
         return false;
       }
 

@@ -171,8 +171,8 @@ export function BookstoreDetailView({
 
   // Separate portrait & horizontal bookmarks so horizontal bookmarks span full ribbon width
   const { portraitBookmarks, landscapeBookmarks } = useMemo(() => {
-    const portrait: Bookmark[] = [];
-    const landscape: Bookmark[] = [];
+    const portrait: BookstoreWithDetails["bookmarks"] = [];
+    const landscape: BookstoreWithDetails["bookmarks"] = [];
     for (const bm of bookstore.bookmarks) {
       const bmWithStore: BookmarkWithDetails = { ...bm, bookstore };
       if (isBookmarkLandscape(bmWithStore, detectedLandscapeIds, detectedPortraitIds)) {

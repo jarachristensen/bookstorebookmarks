@@ -34,6 +34,7 @@ import {
   Trash2,
   Camera,
   FileWarning,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -42,6 +43,7 @@ export interface BookmarkFormData {
   bookmark: {
     id?: string;
     bookstoreId?: string;
+    additionalBookstoreIds?: string[];
     title: string;
     accessionNo?: string;
     frontImageUrl: string;
@@ -106,6 +108,8 @@ export function BookmarkForm({
   const [bookstoresList, setBookstoresList] = useState<Bookstore[]>(existingBookstores);
   const [isStoreDropdownOpen, setIsStoreDropdownOpen] = useState(false);
   const storeDropdownRef = useRef<HTMLDivElement>(null);
+  const [isAdditionalStorePickerOpen, setIsAdditionalStorePickerOpen] = useState(false);
+  const [additionalStoreQuery, setAdditionalStoreQuery] = useState("");
 
   const [selectedStoreMode, setSelectedStoreMode] = useState<"existing" | "new">(
     initialData?.bookstore?.id && existingBookstores.some((s) => s.id === initialData.bookstore.id)
@@ -116,6 +120,7 @@ export function BookmarkForm({
   const [formData, setFormData] = useState<BookmarkFormData>(
     initialData || {
       bookmark: {
+        additionalBookstoreIds: [],
         title: "",
         accessionNo: "",
         frontImageUrl: "",
@@ -205,6 +210,9 @@ export function BookmarkForm({
       bookmark: {
         ...prev.bookmark,
         bookstoreId: found.id,
+        additionalBookstoreIds: (prev.bookmark.additionalBookstoreIds || []).filter(
+          (id) => id !== found.id
+        ),
       },
       bookstore: {
         id: found.id,
@@ -230,6 +238,40 @@ export function BookmarkForm({
 
   const parsedDimensions = parseDimensions(formData.bookmark.dimensions);
   const currentStoreType = normalizeStoreType(formData.bookstore.storeType);
+  const primaryStoreId =
+    selectedStoreMode === "existing" ? formData.bookstore.id : undefined;
+  const additionalBookstoreIds = formData.bookmark.additionalBookstoreIds || [];
+  const linkedAdditionalStores = additionalBookstoreIds
+    .map((id) => bookstoresList.find((s) => s.id === id))
+    .filter((s): s is Bookstore => s !== undefined && s.id !== primaryStoreId);
+
+  const handleAddAdditionalStore = (storeId: string) => {
+    if (!storeId || storeId === primaryStoreId) return;
+    setFormData((prev) => {
+      const current = prev.bookmark.additionalBookstoreIds || [];
+      if (current.includes(storeId)) return prev;
+      return {
+        ...prev,
+        bookmark: {
+          ...prev.bookmark,
+          additionalBookstoreIds: [...current, storeId],
+        },
+      };
+    });
+    setAdditionalStoreQuery("");
+  };
+
+  const handleRemoveAdditionalStore = (storeId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      bookmark: {
+        ...prev.bookmark,
+        additionalBookstoreIds: (prev.bookmark.additionalBookstoreIds || []).filter(
+          (id) => id !== storeId
+        ),
+      },
+    }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,6 +319,9 @@ export function BookmarkForm({
         bookmark: {
           ...formData.bookmark,
           bookstoreId: selectedStoreMode === "existing" ? formData.bookstore.id : undefined,
+          additionalBookstoreIds: (formData.bookmark.additionalBookstoreIds || []).filter(
+            (id) => id !== (selectedStoreMode === "existing" ? formData.bookstore.id : undefined)
+          ),
           yearProduced: formData.bookmark.yearProduced
             ? Number(formData.bookmark.yearProduced)
             : null,
@@ -974,6 +1019,173 @@ export function BookmarkForm({
             <p className="text-xs text-stone-500 font-serif italic">
               This bookmark will be added to this bookstore's collection. You can also view and edit the bookstore research details below.
             </p>
+          </div>
+        )}
+
+        {/* Multi-Store Bookmark Linking (Optional additional stores listed on the same bookmark) */}
+        {bookstoresList.length > 0 && (
+          <div
+            data-testid="additional-bookstores-section"
+            className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E8E2D5] space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-mono font-bold text-stone-800 flex items-center gap-1.5">
+                  <LinkIcon className="w-3.5 h-3.5 text-[#845EC2]" />
+                  <span>ADDITIONAL LINKED BOOKSTORES (OPTIONAL)</span>
+                </div>
+                <p className="text-[11px] text-stone-500 font-serif mt-0.5">
+                  If this bookmark lists multiple store locations, link the extra bookstores here. It will appear once on the archive wall and show up on each linked store&apos;s page.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAdditionalStorePickerOpen((open) => !open)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#845EC2]/40 text-xs font-serif font-semibold text-[#6B21A8] hover:bg-[#F3E8FF] transition-colors cursor-pointer shrink-0"
+              >
+                <PlusCircle className="w-3.5 h-3.5 text-[#845EC2]" />
+                <span>
+                  {isAdditionalStorePickerOpen
+                    ? "Close Store Picker"
+                    : "+ Link Additional Store"}
+                </span>
+              </button>
+            </div>
+
+            {/* Selected Additional Stores Chips */}
+            {linkedAdditionalStores.length > 0 && (
+              <div
+                data-testid="linked-additional-stores-list"
+                className="flex flex-wrap gap-2"
+              >
+                {linkedAdditionalStores.map((extra) => {
+                  const loc = formatBookstoreLocation(extra);
+                  return (
+                    <span
+                      key={extra.id}
+                      className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-[#F3E8FF] border border-[#845EC2]/30 text-xs font-serif text-[#581C87]"
+                    >
+                      <span className="font-semibold">{extra.name}</span>
+                      {loc && (
+                        <span className="font-mono text-[10px] text-[#7E22CE]">
+                          · {loc}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveAdditionalStore(extra.id)}
+                        aria-label={`Remove linked bookstore ${extra.name}`}
+                        className="p-0.5 rounded-full hover:bg-[#845EC2]/20 text-[#6B21A8] transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Inline Searchable Picker for Adding Additional Bookstores */}
+            {isAdditionalStorePickerOpen && (
+              <div className="p-3 rounded-xl bg-white border border-[#E8E2D5] shadow-xs space-y-2.5">
+                <div className="relative">
+                  <input
+                    type="text"
+                    data-1p-ignore
+                    autoComplete="off"
+                    placeholder="Search bookstores by name, former name, city, or state..."
+                    value={additionalStoreQuery}
+                    onChange={(e) => setAdditionalStoreQuery(e.target.value)}
+                    aria-label="Search additional bookstores to link"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-[#FAF8F5] border border-[#E8E2D5] rounded-lg text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#845EC2]/30 font-serif"
+                  />
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                {(() => {
+                  const primaryStore = primaryStoreId
+                    ? bookstoresList.find((s) => s.id === primaryStoreId)
+                    : undefined;
+                  const familyRootId = primaryStore
+                    ? primaryStore.flagshipId || primaryStore.id
+                    : null;
+                  const isSister = (s: Bookstore) =>
+                    Boolean(
+                      familyRootId &&
+                        (s.id === familyRootId || s.flagshipId === familyRootId)
+                    );
+
+                  const q = additionalStoreQuery.trim().toLowerCase();
+                  const candidates = bookstoresList
+                    .filter((s) => {
+                      if (s.id === primaryStoreId) return false;
+                      if (additionalBookstoreIds.includes(s.id)) return false;
+                      if (!q) return true;
+                      return (
+                        s.name?.toLowerCase().includes(q) ||
+                        (s.formerNames && s.formerNames.toLowerCase().includes(q)) ||
+                        s.city?.toLowerCase().includes(q) ||
+                        (s.stateProvince &&
+                          s.stateProvince.toLowerCase().includes(q)) ||
+                        (s.streetAddress &&
+                          s.streetAddress.toLowerCase().includes(q)) ||
+                        (s.branchLabel && s.branchLabel.toLowerCase().includes(q))
+                      );
+                    })
+                    .sort((a, b) => {
+                      const aSis = isSister(a) ? 0 : 1;
+                      const bSis = isSister(b) ? 0 : 1;
+                      if (aSis !== bSis) return aSis - bSis;
+                      return (a.name || "").localeCompare(b.name || "");
+                    });
+
+                  if (candidates.length === 0) {
+                    return (
+                      <p className="text-xs text-stone-500 font-serif italic text-center py-3">
+                        {q
+                          ? `No other bookstores match "${additionalStoreQuery}".`
+                          : "All bookstores in the archive are already linked to this bookmark."}
+                      </p>
+                    );
+                  }
+
+                  return (
+                    <div className="max-h-56 overflow-y-auto divide-y divide-[#F5F2EB] border border-[#F0EBE1] rounded-lg">
+                      {candidates.slice(0, 25).map((store) => {
+                        const sister = isSister(store);
+                        return (
+                          <button
+                            key={store.id}
+                            type="button"
+                            onClick={() => handleAddAdditionalStore(store.id)}
+                            className="w-full text-left px-3 py-2 hover:bg-[#F3E8FF]/60 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-serif font-bold text-xs text-stone-900 flex items-center gap-1.5 flex-wrap">
+                                <Building2 className="w-3.5 h-3.5 text-[#845EC2] shrink-0" />
+                                <span className="truncate">{store.name}</span>
+                                {sister && (
+                                  <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 uppercase">
+                                    Sister Store
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-stone-500 font-serif truncate">
+                                {formatBookstoreLocation(store)}
+                                {store.streetAddress ? ` • ${store.streetAddress}` : ""}
+                              </div>
+                            </div>
+                            <span className="text-[10px] font-mono font-bold text-[#6B21A8] shrink-0">
+                              + Link
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
         )}
 

@@ -58,6 +58,7 @@ export const bookmarks = sqliteTable("bookmarks", {
   bookstoreId: text("bookstore_id")
     .notNull()
     .references(() => bookstores.id, { onDelete: "cascade" }),
+  additionalBookstoreIds: text("additional_bookstore_ids"), // JSON stringified array of extra bookstore IDs linked to this single bookmark
   title: text("title").notNull(),
   accessionNo: text("accession_no").notNull().unique(),
   frontImageUrl: text("front_image_url").notNull(),

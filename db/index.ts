@@ -132,6 +132,7 @@ export async function initDb() {
     CREATE TABLE IF NOT EXISTS bookmarks (
       id TEXT PRIMARY KEY,
       bookstore_id TEXT NOT NULL REFERENCES bookstores(id) ON DELETE CASCADE,
+      additional_bookstore_ids TEXT,
       title TEXT NOT NULL,
       accession_no TEXT NOT NULL UNIQUE,
       front_image_url TEXT NOT NULL,
@@ -157,6 +158,9 @@ export async function initDb() {
   // Migrate bookmarks table if trade_quantity column does not exist
   try {
     await client.execute(`ALTER TABLE bookmarks ADD COLUMN trade_quantity INTEGER NOT NULL DEFAULT 0;`);
+  } catch (_) {}
+  try {
+    await client.execute(`ALTER TABLE bookmarks ADD COLUMN additional_bookstore_ids TEXT;`);
   } catch (_) {}
 
   // Migrate bookmarks table if is_bookseller_ticket column does not exist

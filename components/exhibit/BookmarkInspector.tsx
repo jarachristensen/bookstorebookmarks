@@ -42,6 +42,9 @@ export function BookmarkInspector({
   const [zoomedTradePhoto, setZoomedTradePhoto] = useState<string | null>(null);
   const [naturalAspect, setNaturalAspect] = useState<number | null>(null);
   const store = bookmark.bookstore;
+  const additionalStores = (bookmark.additionalBookstores || []).filter(
+    (s) => s && s.id !== store?.id
+  );
   const parsedDim = parseDimensions(bookmark.dimensions);
   const tradePhotos = showTradeDetails ? parseTradePhotos(bookmark.tradePhotos) : [];
   const tradeCondition = showTradeDetails ? bookmark.tradeCondition?.trim() || "" : "";
@@ -294,6 +297,37 @@ export function BookmarkInspector({
                 </>
               )}
             </p>
+          )}
+
+          {additionalStores.length > 0 && (
+            <div
+              data-testid="inspector-additional-stores"
+              className="pt-2 flex flex-wrap items-center justify-center gap-1.5"
+            >
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                Also listed:
+              </span>
+              {additionalStores.map((extra) => {
+                const loc = formatBookstoreLocation(extra);
+                const shortLoc = extra.city || loc;
+                return (
+                  <Link
+                    key={extra.id}
+                    href={`/bookstores/${extra.id}`}
+                    onClick={onClose}
+                    className="riso-pill inline-flex items-center gap-1 px-2.5 py-0.5 text-[10.5px] font-serif font-semibold bg-[#F3E8FF] text-[#6B21A8] hover:bg-[#845EC2] hover:text-white transition-colors"
+                    title={`View ${extra.name}${loc ? ` (${loc})` : ""}`}
+                  >
+                    <span>{extra.name}</span>
+                    {shortLoc && (
+                      <span className="font-mono text-[9.5px] opacity-75">
+                        · {shortLoc}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
           )}
         </div>
 

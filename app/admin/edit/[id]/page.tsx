@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import { getBookmarkBySlug, getAllBookstores } from "@/lib/db/queries";
 import { BookmarkForm, BookmarkFormData } from "@/components/admin/BookmarkForm";
 import { parseTradePhotos } from "@/lib/utils/trade-photos";
+import { parseAdditionalBookstoreIds } from "@/lib/utils/additional-bookstores";
 import { normalizeStoreType } from "@/lib/utils/store-type";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,10 @@ export default async function AdminEditBookmarkPage({
     bookmark: {
       id: bookmark.id,
       bookstoreId: bookmark.bookstoreId,
+      additionalBookstoreIds: parseAdditionalBookstoreIds(
+        bookmark.additionalBookstoreIds,
+        bookmark.bookstoreId
+      ),
       title: bookmark.title,
       accessionNo: bookmark.accessionNo,
       frontImageUrl: bookmark.frontImageUrl,
