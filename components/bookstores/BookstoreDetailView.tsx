@@ -71,7 +71,7 @@ export function BookstoreDetailView({
   const [selectedBookmark, setSelectedBookmark] = useState<BookmarkWithDetails | null>(null);
   const [selectedLightboxMedia, setSelectedLightboxMedia] = useState<ArchivalMedia | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const [activeTab, setActiveTab] = useState<DetailTab>("story");
+  const [activeTab, setActiveTab] = useState<DetailTab>("timeline");
 
   // Runtime natural aspect-ratio detection for horizontal vs vertical bookmarks
   const [detectedLandscapeIds, setDetectedLandscapeIds] = useState<Set<string>>(() => new Set());
@@ -248,21 +248,21 @@ export function BookstoreDetailView({
     rotate: string;
   }> = [
     {
-      id: "story",
-      label: "Story",
-      onBg: "#F22C85",
-      onText: "#FFFFFF",
-      offBg: "#FCE0ED",
-      offText: "#B81961",
-      rotate: "-rotate-1",
-    },
-    {
       id: "timeline",
       label: "Timeline",
       onBg: "#1276C8",
       onText: "#FFFFFF",
       offBg: "#DCEEFB",
       offText: "#0E5A99",
+      rotate: "-rotate-1",
+    },
+    {
+      id: "story",
+      label: "Story",
+      onBg: "#F22C85",
+      onText: "#FFFFFF",
+      offBg: "#FCE0ED",
+      offText: "#B81961",
       rotate: "rotate-1",
     },
     ...(hasPhotosOrPress
@@ -294,7 +294,7 @@ export function BookstoreDetailView({
   ];
 
   // Ensure activeTab stays valid if data changes
-  const effectiveTab = tabs.some((t) => t.id === activeTab) ? activeTab : "story";
+  const effectiveTab = tabs.some((t) => t.id === activeTab) ? activeTab : "timeline";
 
   return (
     <div className="w-full space-y-8 relative">

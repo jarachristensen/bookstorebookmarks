@@ -128,14 +128,19 @@ describe("BookstoreDetailView Risograph Redesign", () => {
     // No "Click any bookmark" clutter text
     expect(screen.queryByText(/Click any bookmark/i)).toBeNull();
 
-    // Exact tab labels for single-location store: Story, Timeline (no count), Photos & Press, Map
-    expect(screen.getByRole("tab", { name: "Story" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Timeline" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Photos & Press" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Map" })).toBeTruthy();
+    // Exact tab order & labels for single-location store: Timeline first (active by default), Story, Photos & Press, Map
+    const allTabs = screen.getAllByRole("tab");
+    expect(allTabs.map((t) => t.textContent)).toEqual([
+      "Timeline",
+      "Story",
+      "Photos & Press",
+      "Map",
+    ]);
+    expect(allTabs[0].getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("tab", { name: "Map & Locations" })).toBeNull();
 
-    // Story tab is open by default
+    // Switching to Story tab shows the historical blurb
+    fireEvent.click(screen.getByRole("tab", { name: "Story" }));
     expect(screen.getByText(/Founded in 1969 by Matt Wyse/i)).toBeTruthy();
 
     // Horizontal bookmark button spans full ribbon width (max-w-2xl)
@@ -185,6 +190,7 @@ describe("BookstoreDetailView Risograph Redesign", () => {
     });
 
     const { unmount } = render(<BookstoreDetailView bookstore={stubStore} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Story" }));
     expect(screen.queryByText(/Bookstore Heritage & Cultural Story/i)).toBeNull();
     expect(screen.queryByText(/Write your historical research blurb here/i)).toBeNull();
     unmount();
@@ -194,6 +200,7 @@ describe("BookstoreDetailView Risograph Redesign", () => {
         "### Bookstore Heritage & Cultural Story\n\nBeloved Los Angeles music and bookshop on Franklin Ave.",
     });
     render(<BookstoreDetailView bookstore={realStoreWithLegacyHeader} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Story" }));
     expect(screen.queryByText(/Bookstore Heritage & Cultural Story/i)).toBeNull();
     expect(
       screen.getByText(/Beloved Los Angeles music and bookshop on Franklin Ave/i)
@@ -207,6 +214,7 @@ describe("BookstoreDetailView Risograph Redesign", () => {
     });
 
     const { container } = render(<BookstoreDetailView bookstore={store} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Story" }));
     const proseEl = container.querySelector(".archival-prose");
     expect(proseEl).toBeTruthy();
 
